@@ -12,8 +12,31 @@ permissions:
   attestations: write  # required for GitHub Attestations
 
 jobs:
+  # Resolve the yt-dlp release once per tag so every platform ships the same
+  # version. Uses the GitHub tag, not PyPI: PyPI normalizes versions
+  # (2026.01.05 -> 2026.1.5), which would 404 on the asset URL.
+  resolve-ytdlp:
+    name: Resolve yt-dlp version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ needs.resolve-ytdlp.outputs.version }}
+    steps:
+      - name: Resolve latest yt-dlp release tag
+        id: ytdlp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(gh api repos/yt-dlp/yt-dlp/releases/latest --jq '.tag_name')
+          if [ -z "$version" ] || [ "$version" = "null" ]; then
+            echo "Could not resolve the latest yt-dlp version" >&2
+            exit 1
+          fi
+          echo "yt-dlp version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   build:
     name: ${{ matrix.rust-target }}
+    needs: [resolve-ytdlp]
     strategy:
       fail-fast: false
       matrix:
@@ -80,40 +103,24 @@ jobs:
         shell: bash
         run: echo "ym=$(date +'%Y-%m')" >> $GITHUB_OUTPUT
 
-      # Resolve the newest yt-dlp release at build time (GitHub tag) and put it in the cache
-      # key: a new yt-dlp version busts the sidecar cache, so a release never
-      # ships a yt-dlp that is up to a month old (YouTube breaks old versions fast).
-      # Use the GitHub release tag, not the PyPI version: PyPI normalizes
-      # versions (2026.01.05 -> 2026.1.5), which would 404 on the asset URL.
-      - name: Resolve latest yt-dlp version
-        id: ytdlp
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(gh api repos/yt-dlp/yt-dlp/releases/latest --jq '.tag_name')
-          if [ -z "$version" ] || [ "$version" = "null" ]; then
-            echo "Could not resolve the latest yt-dlp version" >&2
-            exit 1
-          fi
-          echo "yt-dlp version: $version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
       - name: Cache sidecar binaries
         id: cache-sidecars
         uses: actions/cache@v6
         with:
           path: src-tauri/binaries
-          key: sidecars-${{ matrix.rust-target }}-${{ steps.cache-ym.outputs.ym }}-ytdlp-${{ steps.ytdlp.outputs.version }}
+          key: sidecars-${{ matrix.rust-target }}-${{ steps.cache-ym.outputs.ym }}
           restore-keys: |
             sidecars-${{ matrix.rust-target }}-
 
+      # yt-dlp is always downloaded (overwriting any cached copy) so the
+      # monthly cache never ships a stale yt-dlp; bgutil-pot / ffmpeg keep
+      # their own monthly refresh, independent of yt-dlp releases.
       - name: Download yt-dlp (Unix)
-        if: steps.cache-sidecars.outputs.cache-hit != 'true' && runner.os != 'Windows'
+        if: runner.os != 'Windows'
         env:
           RUST_TARGET: ${{ matrix.rust-target }}
           YTDLP_ASSET: ${{ matrix.ytdlp-asset }}
-          YTDLP_VERSION: ${{ steps.ytdlp.outputs.version }}
+          YTDLP_VERSION: ${{ needs.resolve-ytdlp.outputs.version }}
         run: |
           curl -fsSL \
             "https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VERSION/$YTDLP_ASSET" \
@@ -121,11 +128,11 @@ jobs:
           chmod +x "src-tauri/binaries/yt-dlp-$RUST_TARGET"
 
       - name: Download yt-dlp (Windows)
-        if: steps.cache-sidecars.outputs.cache-hit != 'true' && runner.os == 'Windows'
+        if: runner.os == 'Windows'
         shell: pwsh
         env:
           RUST_TARGET: ${{ matrix.rust-target }}
-          YTDLP_VERSION: ${{ steps.ytdlp.outputs.version }}
+          YTDLP_VERSION: ${{ needs.resolve-ytdlp.outputs.version }}
         run: |
           Invoke-WebRequest `
             -Uri "https://github.com/yt-dlp/yt-dlp/releases/download/$env:YTDLP_VERSION/yt-dlp.exe" `
