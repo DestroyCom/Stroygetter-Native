@@ -80,12 +80,27 @@ jobs:
         shell: bash
         run: echo "ym=$(date +'%Y-%m')" >> $GITHUB_OUTPUT
 
+      # Resolve the newest yt-dlp release at build time and put it in the cache
+      # key: a new yt-dlp version busts the sidecar cache, so a release never
+      # ships a yt-dlp that is up to a month old (YouTube breaks old versions fast).
+      - name: Resolve latest yt-dlp version
+        id: ytdlp
+        shell: bash
+        run: |
+          version=$(curl -fsSL https://pypi.org/pypi/yt-dlp/json | jq -r '.info.version')
+          if [ -z "$version" ] || [ "$version" = "null" ]; then
+            echo "Could not resolve the latest yt-dlp version" >&2
+            exit 1
+          fi
+          echo "yt-dlp version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Cache sidecar binaries
         id: cache-sidecars
         uses: actions/cache@v6
         with:
           path: src-tauri/binaries
-          key: sidecars-${{ matrix.rust-target }}-${{ steps.cache-ym.outputs.ym }}
+          key: sidecars-${{ matrix.rust-target }}-${{ steps.cache-ym.outputs.ym }}-ytdlp-${{ steps.ytdlp.outputs.version }}
           restore-keys: |
             sidecars-${{ matrix.rust-target }}-
 
@@ -94,9 +109,10 @@ jobs:
         env:
           RUST_TARGET: ${{ matrix.rust-target }}
           YTDLP_ASSET: ${{ matrix.ytdlp-asset }}
+          YTDLP_VERSION: ${{ steps.ytdlp.outputs.version }}
         run: |
           curl -fsSL \
-            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$YTDLP_ASSET" \
+            "https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VERSION/$YTDLP_ASSET" \
             -o "src-tauri/binaries/yt-dlp-$RUST_TARGET"
           chmod +x "src-tauri/binaries/yt-dlp-$RUST_TARGET"
 
@@ -105,9 +121,10 @@ jobs:
         shell: pwsh
         env:
           RUST_TARGET: ${{ matrix.rust-target }}
+          YTDLP_VERSION: ${{ steps.ytdlp.outputs.version }}
         run: |
           Invoke-WebRequest `
-            -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" `
+            -Uri "https://github.com/yt-dlp/yt-dlp/releases/download/$env:YTDLP_VERSION/yt-dlp.exe" `
             -OutFile "src-tauri\binaries\yt-dlp-$env:RUST_TARGET.exe"
 
       - name: Copy static ffmpeg sidecar (Unix)

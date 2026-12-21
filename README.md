@@ -77,7 +77,7 @@ gh attestation verify <downloaded-file> --repo DestroyCom/Stroygetter-Native
 | -------- | -------------------------------------- |
 | Shell    | Tauri v2 (~20 MB bundle, not Electron) |
 | Backend  | Rust                                   |
-| Frontend | React 18 + Vite 5 + TypeScript         |
+| Frontend | React 19 + Vite 8 + TypeScript         |
 | UI       | shadcn/ui + Tailwind CSS v4            |
 | Local DB | SQLite (rusqlite bundled)              |
 | Download | yt-dlp + ffmpeg (bundled sidecars)     |

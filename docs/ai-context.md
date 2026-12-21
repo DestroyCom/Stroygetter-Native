@@ -8,7 +8,7 @@
 ## Qu'est-ce que ce projet ?
 
 `stroygetter-native` est une application desktop/mobile **Tauri v2** basée sur StroyGetter, le
-downloader web (YouTube + TikTok) disponible sur [stroygetter.stroyco.eu](https://stroygetter.stroyco.eu).
+downloader web (YouTube + TikTok + Twitch) disponible sur [stroygetter.fr](https://stroygetter.fr). Page de téléchargement de l'app : [stroygetter.fr/app](https://stroygetter.fr/app).
 
 L'objectif : permettre aux utilisateurs de télécharger des vidéos **sans dépendre du serveur**,
 via un installeur natif Windows / macOS / Linux.
@@ -23,9 +23,9 @@ via un installeur natif Windows / macOS / Linux.
 | ------------- | ------------------------------------------ | ----------------------------------------------------------------- |
 | Shell natif   | **Tauri v2**                               | WebView OS → bundle ~20 MB vs 300 MB Electron                     |
 | Backend       | **Rust** (src-tauri/)                      | Inclus dans Tauri, typé, compile ou crash                         |
-| Frontend      | **React 18 + Vite 5 + TypeScript**         | Réutilise les composants du projet web                            |
+| Frontend      | **React 19 + Vite 8 + TypeScript**         | Réutilise les composants du projet web                            |
 | UI            | **shadcn/ui (new-york) + Tailwind CSS v4** | `@import "tailwindcss"`, pas de `tailwind.config.js`              |
-| Routing       | **react-router-dom v6**                    | Routes : `/`, `/fetch`, `/settings`                               |
+| Routing       | **react-router-dom v7**                    | Routes : `/`, `/fetch`, `/settings`                               |
 | i18n          | **react-i18next** — 4 locales              | en, fr-FR, es-419, pt-BR — détection via localStorage + navigator |
 | DB            | **SQLite via rusqlite** (bundled 0.31)     | Cache local des fichiers téléchargés                              |
 | Observabilité | **Umami + GlitchTip**                      | Analytics anonymes + rapport de crash                             |
@@ -228,6 +228,8 @@ export interface DownloadProgress {
 - Déclarés dans `tauri.conf.json` → `bundle.externalBin`
 - Accessibles via `tauri-plugin-shell` → `Command::sidecar()`
 - Téléchargés automatiquement au build CI (workflow `release.yml`), cachés mensuellement
+- yt-dlp : le CI résout la dernière version sur PyPI au moment du build, la télécharge depuis `releases/download/<version>/` et l'inclut dans la clé de cache des sidecars → chaque release embarque le yt-dlp le plus récent (le cache mensuel seul pouvait livrer un yt-dlp vieux d'un mois)
+- Versions : `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` et `package.json` sont tenus synchronisés par `bump.yml`. L'écran Settings lit la version via `getVersion()`
 - ffmpeg Windows : téléchargé depuis le tag `latest` de `BtbN/FFmpeg-Builds` (nom d'asset stable, ne casse pas quand BtbN purge ses vieilles releases "autobuild-*") + vérifié contre `checksums.sha256` publié dans la même release. Ne pas repasser à un pin URL+SHA256 statique sur un tag "autobuild-*" précis — cassera en CI dès que ce build sera purgé (vécu le 2026-07-23)
 - ffmpeg macOS + Linux : `brew install ffmpeg` (macOS) / `apt` (Linux) produisaient des binaires liés dynamiquement aux libs du package manager de la machine CI (chemins absolus versionnés, ex. `/opt/homebrew/Cellar/ffmpeg/8.1.2/lib/libavdevice.62.dylib`) — cassait `dyld`/le loader ELF sur toute machine où ces libs exactes sont absentes, donc chez la quasi-totalité des utilisateurs (vécu le 2026-08-31, erreur `Library not loaded`). Remplacé (PR #2, [@siemensx](https://github.com/siemensx)) par le package npm `ffmpeg-static` (pinné en `5.3.0` dans `package.json`, qui embarque le build FFmpeg `b6.1.1` — deux identifiants de version distincts, ne pas les confondre) : binaires prébuildés réellement autonomes — confirmé par `otool -L`/`objdump -p` : macOS ne dépend que de frameworks système, Linux est **statically linked** (zéro `NEEDED`). `scripts/copy-verified-ffmpeg.cjs` copie le binaire `node_modules/ffmpeg-static` vers `src-tauri/binaries/ffmpeg-<target>` après vérification SHA-256 contre `scripts/ffmpeg-static-sha256.json` (committé, un hash par target — évite qu'un binaire npm compromis/corrompu passe en CI sans qu'on s'en aperçoive). `scripts/verify-macos-ffmpeg.sh` exécute `ffmpeg -version` et grep l'absence de `/opt/homebrew/|/usr/local/|/Cellar/` dans `otool -L`, à la fois juste après la copie et une seconde fois sur le binaire réellement packagé dans le `.dmg` monté (étape "Smoke-test packaged macOS app" du CI) — détecte aussi une régression introduite par le bundler Tauri lui-même, pas seulement un sidecar source déjà cassé. Le paquet `ffmpeg` a été retiré des dépendances apt Linux du CI (ne servait qu'à sourcer l'ancien binaire).
 - ffmpeg Windows : déjà auto-contenu (build statique BtbN, un seul .exe, pas de DLL à côté) — confirmé par `checksums.sha256` + convention de nommage BtbN (`-gpl` = statique, `-gpl-shared` = DLLs séparées, jamais utilisé ici).
@@ -252,7 +254,6 @@ export interface DownloadProgress {
 | `fetchYouTubeMusicMetadata` | `src/lib/metadata.ts` | Stub — à porter depuis le web (`youtubei.js` → yt-dlp) |
 | `searchItunesCover` | `src/lib/metadata.ts` | Exportée publiquement — retourne jusqu'à 5 résultats |
 | Refresh sidebar après download | `src/components/custom/Sidebar.tsx` | Event-based partiel — pas systématique sur tous les paths |
-| Version hardcodée | `src/views/Settings.tsx` | Lire depuis `tauri.conf.json` dynamiquement |
 | Twitch VODs | `src-tauri/src/commands/download.rs` | Désactivé intentionnellement en MVP 1 |
 
 ---

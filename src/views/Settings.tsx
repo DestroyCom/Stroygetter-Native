@@ -1,3 +1,4 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { open as openUrl } from "@tauri-apps/plugin-shell";
 import i18n from "i18next";
@@ -30,9 +31,16 @@ export function Settings() {
   const [analyticsEnabled, setAnalyticsEnabled] = useState(initial.analyticsEnabled);
   const [errorReportingEnabled, setErrorReportingEnabled] = useState(initial.errorReportingEnabled);
   const [logDir, setLogDir] = useState<string>("");
+  const [appVersion, setAppVersion] = useState<string>("");
   const [logLevel, setLogLevelState] = useState<LogLevel>(initial.logLevel);
   const [clearConfirm, setClearConfirm] = useState(false);
   const [clearDone, setClearDone] = useState(false);
+
+  useEffect(() => {
+    getVersion()
+      .then(setAppVersion)
+      .catch(() => setAppVersion(""));
+  }, []);
 
   useEffect(() => {
     getLogDir().then(setLogDir).catch(() => {});
@@ -389,8 +397,10 @@ export function Settings() {
         <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-white/40">
           {t("settings.version", "Version")}
         </h2>
-        <p className="text-sm text-white/50">StroyGetter Native — 0.1.0</p>
-        <p className="text-xs text-white/25 mt-1">Tauri v2 · React 18 · Vite 5</p>
+        <p className="text-sm text-white/50">
+          StroyGetter Native{appVersion ? ` — ${appVersion}` : ""}
+        </p>
+        <p className="text-xs text-white/25 mt-1">Tauri v2 · React 19 · Vite 8</p>
         <button
           type="button"
           onClick={() => openUrl("https://github.com/DestroyCom/Stroygetter-Native/releases")}
