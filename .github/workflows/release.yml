@@ -80,14 +80,18 @@ jobs:
         shell: bash
         run: echo "ym=$(date +'%Y-%m')" >> $GITHUB_OUTPUT
 
-      # Resolve the newest yt-dlp release at build time and put it in the cache
+      # Resolve the newest yt-dlp release at build time (GitHub tag) and put it in the cache
       # key: a new yt-dlp version busts the sidecar cache, so a release never
       # ships a yt-dlp that is up to a month old (YouTube breaks old versions fast).
+      # Use the GitHub release tag, not the PyPI version: PyPI normalizes
+      # versions (2026.01.05 -> 2026.1.5), which would 404 on the asset URL.
       - name: Resolve latest yt-dlp version
         id: ytdlp
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(curl -fsSL https://pypi.org/pypi/yt-dlp/json | jq -r '.info.version')
+          version=$(gh api repos/yt-dlp/yt-dlp/releases/latest --jq '.tag_name')
           if [ -z "$version" ] || [ "$version" = "null" ]; then
             echo "Could not resolve the latest yt-dlp version" >&2
             exit 1
