@@ -12,8 +12,31 @@ permissions:
   attestations: write  # required for GitHub Attestations
 
 jobs:
+  # Resolve the yt-dlp release once per tag so every platform ships the same
+  # version. Uses the GitHub tag, not PyPI: PyPI normalizes versions
+  # (2026.01.05 -> 2026.1.5), which would 404 on the asset URL.
+  resolve-ytdlp:
+    name: Resolve yt-dlp version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ needs.resolve-ytdlp.outputs.version }}
+    steps:
+      - name: Resolve latest yt-dlp release tag
+        id: ytdlp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(gh api repos/yt-dlp/yt-dlp/releases/latest --jq '.tag_name')
+          if [ -z "$version" ] || [ "$version" = "null" ]; then
+            echo "Could not resolve the latest yt-dlp version" >&2
+            exit 1
+          fi
+          echo "yt-dlp version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   build:
     name: ${{ matrix.rust-target }}
+    needs: [resolve-ytdlp]
     strategy:
       fail-fast: false
       matrix:
@@ -89,25 +112,30 @@ jobs:
           restore-keys: |
             sidecars-${{ matrix.rust-target }}-
 
+      # yt-dlp is always downloaded (overwriting any cached copy) so the
+      # monthly cache never ships a stale yt-dlp; bgutil-pot / ffmpeg keep
+      # their own monthly refresh, independent of yt-dlp releases.
       - name: Download yt-dlp (Unix)
-        if: steps.cache-sidecars.outputs.cache-hit != 'true' && runner.os != 'Windows'
+        if: runner.os != 'Windows'
         env:
           RUST_TARGET: ${{ matrix.rust-target }}
           YTDLP_ASSET: ${{ matrix.ytdlp-asset }}
+          YTDLP_VERSION: ${{ needs.resolve-ytdlp.outputs.version }}
         run: |
           curl -fsSL \
-            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$YTDLP_ASSET" \
+            "https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VERSION/$YTDLP_ASSET" \
             -o "src-tauri/binaries/yt-dlp-$RUST_TARGET"
           chmod +x "src-tauri/binaries/yt-dlp-$RUST_TARGET"
 
       - name: Download yt-dlp (Windows)
-        if: steps.cache-sidecars.outputs.cache-hit != 'true' && runner.os == 'Windows'
+        if: runner.os == 'Windows'
         shell: pwsh
         env:
           RUST_TARGET: ${{ matrix.rust-target }}
+          YTDLP_VERSION: ${{ needs.resolve-ytdlp.outputs.version }}
         run: |
           Invoke-WebRequest `
-            -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" `
+            -Uri "https://github.com/yt-dlp/yt-dlp/releases/download/$env:YTDLP_VERSION/yt-dlp.exe" `
             -OutFile "src-tauri\binaries\yt-dlp-$env:RUST_TARGET.exe"
 
       - name: Copy static ffmpeg sidecar (Unix)
