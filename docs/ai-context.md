@@ -62,7 +62,7 @@ src/
     types.ts       VideoInfo, DownloadRecord, DownloadFormat, DownloadProgress
     commands.ts    wrappers invoke() vers tous les Tauri commands
     i18n.ts        setup react-i18next + SUPPORTED_LANGS
-    metadata.ts    resolveLibraryReadyMetadata (stub YouTube Music + LRClib)
+    metadata.ts    resolveLibraryReadyMetadata (MusicBrainz / iTunes / Deezer + LRClib)
     utils.ts       cn()
   App.tsx          BrowserRouter + layout sidebar
   main.tsx         point d'entrée
@@ -251,9 +251,8 @@ export interface DownloadProgress {
 
 | Élément | Fichier | Statut |
 |---------|---------|--------|
-| `fetchYouTubeMusicMetadata` | `src/lib/metadata.ts` | Stub — à porter depuis le web (`youtubei.js` → yt-dlp) |
+| Métadonnées Library Ready | `src/lib/metadata.ts` | `resolveLibraryReadyMetadata` : MusicBrainz → iTunes → Deezer (+ LRClib pour les paroles). Plus de stub YouTube Music |
 | `searchItunesCover` | `src/lib/metadata.ts` | Exportée publiquement — retourne jusqu'à 5 résultats |
-| Refresh sidebar après download | `src/components/custom/Sidebar.tsx` | Event-based partiel — pas systématique sur tous les paths |
 | Twitch VODs | `src-tauri/src/commands/download.rs` | Désactivé intentionnellement en MVP 1 |
 
 ---
