@@ -41,7 +41,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-14          # Apple Silicon (arm64)
+          - platform: macos-15          # Apple Silicon (arm64)
             rust-target: aarch64-apple-darwin
             ytdlp-asset: yt-dlp_macos
             bgutil-asset: bgutil-pot-macos-aarch64
