@@ -57,7 +57,7 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
               src={info.thumbnail}
               alt={t("videoSelect.thumbnailAlt", { title: info.title })}
               referrerPolicy="no-referrer"
-              className="relative z-10 h-full w-full object-cover"
+              className="relative z-10 h-full max-h-[60vh] w-full object-cover @4xl:max-h-none"
             />
           ) : (
             <Film size={48} className="relative z-10 text-stroy-400" />
