@@ -19,7 +19,7 @@ jobs:
     name: Resolve yt-dlp version
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ needs.resolve-ytdlp.outputs.version }}
+      version: ${{ steps.ytdlp.outputs.version }}
     steps:
       - name: Resolve latest yt-dlp release tag
         id: ytdlp
