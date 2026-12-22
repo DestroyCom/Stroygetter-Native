@@ -46,10 +46,11 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
   const currentTab = TABS.find((t) => t.id === fmt) ?? TABS[0];
 
   return (
-    <div className="mx-auto max-w-270">
-      <div className="overflow-hidden rounded-2xl border border-white/6 bg-stroy-800 md:grid md:grid-cols-[440px_1fr]">
+    // Container queries, not viewport breakpoints: the sidebar takes part of the window width
+    <div className="@container mx-auto w-full max-w-270">
+      <div className="overflow-hidden rounded-2xl border border-white/6 bg-stroy-800 @4xl:grid @4xl:grid-cols-[440px_minmax(0,1fr)]">
         {/* Thumbnail */}
-        <div className="relative flex min-h-70 items-center justify-center bg-stroy-900">
+        <div className="relative flex min-h-40 items-center justify-center bg-stroy-900 @4xl:min-h-70">
           <div className="absolute inset-0 bg-[repeating-linear-gradient(45deg,rgba(255,255,255,0.025)_0_14px,transparent_14px_28px)]" />
           {info.thumbnail ? (
             <img
@@ -75,7 +76,7 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
         </div>
 
         {/* Body */}
-        <div className="flex flex-col gap-6 p-8">
+        <div className="flex flex-col gap-6 p-5 sm:p-8">
           <div>
             <h2 className="mb-2 text-xl font-bold leading-snug tracking-tight line-clamp-2">{info.title}</h2>
             <p className="text-sm font-medium text-white/60">{info.author}</p>
@@ -83,24 +84,24 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
 
           <div className="h-px bg-white/8" />
 
-          {/* Format tabs */}
-          <div>
+          {/* Format tabs: two columns until their container can fit every tab on one row */}
+          <div className="@container">
             <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.12em] text-white/50">
               {t("videoSelect.chooseFormat")}
             </p>
-            <div className="flex gap-2 rounded-2xl border border-white/6 bg-stroy-950 p-1.5">
+            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/6 bg-stroy-950 p-1.5 @lg:flex">
               {TABS.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setFmt(tab.id)}
                   className={cn(
-                    "flex flex-1 flex-col items-start justify-center gap-1 rounded-xl px-2 py-2.5 text-left transition-all sm:px-3.5 sm:py-3",
+                    "flex flex-1 flex-col items-start justify-center gap-1 rounded-xl px-2 py-2.5 text-left transition-all last:odd:col-span-2 sm:px-3.5 sm:py-3",
                     fmt === tab.id ? "bg-stroy-500 text-white" : "text-white/65 hover:bg-white/4 hover:text-white"
                   )}
                 >
                   <span className="flex items-center gap-1.5 text-[12px] font-bold sm:gap-2 sm:text-[13px]">
-                    <tab.Icon size={13} />
+                    <tab.Icon size={13} className="shrink-0" />
                     {tab.label}
                   </span>
                   <span className="hidden font-mono text-[11px] opacity-75 sm:block">{tab.sub}</span>
@@ -172,7 +173,7 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
                 onClick={() => onDownload(fmt, selectedQuality)}
                 className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/10 bg-white/6 px-6 py-3.5 text-[15px] font-bold text-white transition-colors hover:bg-white/10"
               >
-                <Download size={18} />
+                <Download size={18} className="shrink-0" />
                 {t("videoSelect.retryButton", { format: currentTab.label })}
               </button>
             </div>
@@ -182,7 +183,7 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
               onClick={() => onDownload(fmt, selectedQuality)}
               className="flex w-full items-center justify-center gap-3 rounded-xl bg-stroy-500 px-6 py-4 text-[15px] font-bold text-white transition-colors hover:bg-stroy-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
             >
-              <Download size={18} />
+              <Download size={18} className="shrink-0" />
               {t("videoSelect.downloadButton", { format: currentTab.label })}
             </button>
           )}
