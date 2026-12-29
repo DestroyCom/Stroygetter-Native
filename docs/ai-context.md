@@ -27,7 +27,7 @@ via un installeur natif Windows / macOS / Linux.
 | UI            | **shadcn/ui (new-york) + Tailwind CSS v4** | `@import "tailwindcss"`, pas de `tailwind.config.js`              |
 | Routing       | **react-router-dom v7**                    | Routes : `/`, `/fetch`, `/settings`                               |
 | i18n          | **react-i18next** — 4 locales              | en, fr-FR, es-419, pt-BR — détection via localStorage + navigator |
-| DB            | **SQLite via rusqlite** (bundled 0.31)     | Cache local des fichiers téléchargés                              |
+| DB            | **SQLite via rusqlite** (bundled 0.44)     | Cache local des fichiers téléchargés                              |
 | Observabilité | **Umami + GlitchTip**                      | Analytics anonymes + rapport de crash                             |
 
 ---
@@ -79,7 +79,7 @@ src-tauri/
     main.rs        point d'entrée
   binaries/        yt-dlp-{target}, ffmpeg-{target}, bgutil-pot-{target} (sidecars par target triple)
   tauri.conf.json  identifier: eu.stroyco.stroygetter-native
-  Cargo.toml       tauri 2, tauri-plugin-shell 2, rusqlite bundled 0.31, etc.
+  Cargo.toml       tauri 2, tauri-plugin-shell 2, rusqlite bundled 0.44, etc.
 ```
 
 ---
