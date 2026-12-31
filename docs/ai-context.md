@@ -172,7 +172,13 @@ Formats fixes (pas de sélection dynamique) :
 // itag 303 = audio MP3
 ```
 
-### 5. Sanitize filename
+### 5. Extraction audio
+
+yt-dlp extrait l'audio (`-x`) dans un dossier temporaire, puis le fichier est copié dans le dossier de
+téléchargement (`extract_in_temp_dir`). Ne pas donner à yt-dlp un chemin du dossier de téléchargement :
+il passe par un `<titre>.mp4` intermédiaire qu'il supprime, et effaçait la vidéo du même titre.
+
+### 6. Sanitize filename
 
 Logique implémentée en Rust :
 
