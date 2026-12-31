@@ -51,9 +51,9 @@
   "home": {
     "heroTitle": "Descarga YouTube, TikTok\n& Twitch videos y música.",
     "heroSubtitle": "gratis, en línea, sin registro.",
-    "heroDesc": "El descargador open source para YouTube, TikTok, Twitch, X (Twitter) y SoundCloud. Obtén video o audio, descarga TikTok sin marca de agua, descarga clips de Twitch, o elige Library Ready (YouTube) para un MP3 con portada, etiquetas ID3 y letras sincronizadas.",
+    "heroDesc": "El descargador open source para YouTube, TikTok, Twitch, Instagram, X (Twitter) y SoundCloud. Obtén video o audio, descarga TikTok sin marca de agua, descarga clips de Twitch, o elige Library Ready (YouTube) para un MP3 con portada, etiquetas ID3 y letras sincronizadas.",
     "heroLibraryReady": "Library Ready",
-    "heroBadge1": "YouTube, TikTok, Twitch & X",
+    "heroBadge1": "YouTube, TikTok, Twitch, Instagram, X & SoundCloud",
     "heroBadge2": "Cero anuncios",
     "heroBadge3": "Código abierto",
     "heroBadge4": "Library Ready — en exclusiva",
@@ -156,7 +156,7 @@
     "title": "Descargar video"
   },
   "getterInput": {
-    "placeholder": "Pega una URL de YouTube o TikTok, o busca…",
+    "placeholder": "Pega un enlace, o busca…",
     "pasteButton": "Pegar",
     "pasteTitle": "Pegar desde el portapapeles",
     "searchButton": "Buscar video",
