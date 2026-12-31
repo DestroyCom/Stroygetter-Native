@@ -178,7 +178,13 @@ Formats fixes (pas de sélection dynamique) :
 - Twitch formats: best landscape format first (the UI selects the first entry), portrait versions last.
 - `getSourceError` (`src/lib/error-message.ts`): translates the yt-dlp errors a user can act on (private post, deleted post, blocked IP). Same patterns as `lib/media-errors.ts` in the web repo.
 
-### 5. Sanitize filename
+### 5. Extraction audio
+
+yt-dlp extrait l'audio (`-x`) dans un dossier temporaire, puis le fichier est copié dans le dossier de
+téléchargement (`extract_in_temp_dir`). Ne pas donner à yt-dlp un chemin du dossier de téléchargement :
+il passe par un `<titre>.mp4` intermédiaire qu'il supprime, et effaçait la vidéo du même titre.
+
+### 6. Sanitize filename
 
 Logique implémentée en Rust :
 

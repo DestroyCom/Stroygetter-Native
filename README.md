@@ -89,7 +89,7 @@ gh attestation verify <downloaded-file> --repo DestroyCom/Stroygetter-Native
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org) 20+
+- [Node.js](https://nodejs.org) 26+ (LTS)
 - [Rust](https://rustup.rs) stable
 - Sidecar binaries in `src-tauri/binaries/` (see below)
 
@@ -117,6 +117,12 @@ on a clean Mac.
 ```bash
 npm install
 npm run tauri dev
+```
+
+### Test a pull request
+
+```bash
+npm run test:env up 17   # see docs/test-env.md
 ```
 
 ### Production build
