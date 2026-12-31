@@ -24,3 +24,28 @@ export function getErrorMessage(error: unknown, fallback: string, maxLength = 28
   if (normalized.length <= limit) return normalized;
   return `${normalized.slice(0, limit - 1)}…`;
 }
+
+const SOURCE_ERRORS: Array<[RegExp, string]> = [
+  [/IP address is blocked|HTTP Error 429|Too Many Requests/i, "videoSelect.errorSourceBlocked"],
+  [
+    /do not have permission to view|requiring login|Log in(to| for) |only available for registered users/i,
+    "videoSelect.errorMediaPrivate",
+  ],
+  // "status code 0" means the page could not be read, not that the post is gone
+  [
+    /no longer available|Video not available, status code (?!0\b)\d+|HTTP Error 404/i,
+    "videoSelect.errorMediaUnavailable",
+  ],
+];
+
+/**
+ * Translation key for the TikTok / Twitch failures a user can act on, read from yt-dlp's
+ * ERROR lines. Null for anything else, YouTube included: the raw message is shown.
+ */
+export function getSourceError(error: unknown): { key: string; source: string } | null {
+  const text = error instanceof Error ? error.message : String(error);
+  const line = text.split("\n").find((l) => /ERROR: \[[\w.:]*(tiktok|twitch)/i.test(l));
+  if (!line) return null;
+  const key = SOURCE_ERRORS.find(([pattern]) => pattern.test(line))?.[1];
+  return key ? { key, source: /tiktok/i.test(line) ? "TikTok" : "Twitch" } : null;
+}

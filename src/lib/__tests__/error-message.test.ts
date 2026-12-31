@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getErrorMessage } from "@/lib/error-message";
+import { getErrorMessage, getSourceError } from "@/lib/error-message";
 
 describe("getErrorMessage", () => {
   it("preserves Tauri string errors", () => {
@@ -28,5 +28,24 @@ describe("getErrorMessage", () => {
     expect(getErrorMessage("abcdef", "Download failed", 0)).toBe("…");
     expect(getErrorMessage("abcdef", "Download failed", -10)).toBe("…");
     expect(getErrorMessage("abcdef", "Download failed", Number.NaN)).toBe("abcdef");
+  });
+});
+
+describe("getSourceError", () => {
+  const tauri = (line: string) => `process exited with error: WARNING: noise\n${line}\n`;
+
+  it.each([
+    ["ERROR: [TikTok] 1: Your IP address is blocked from accessing this post", "errorSourceBlocked", "TikTok"],
+    ["ERROR: [TikTok] 1: You do not have permission to view this post. Log into an account", "errorMediaPrivate", "TikTok"],
+    ["ERROR: [vm.tiktok] 1: HTTP Error 404: Not Found", "errorMediaUnavailable", "TikTok"],
+    ["ERROR: [twitch:clips] Slug: This clip is no longer available", "errorMediaUnavailable", "Twitch"],
+  ])("%s", (line, key, source) => {
+    expect(getSourceError(tauri(line))).toEqual({ key: `videoSelect.${key}`, source });
+  });
+
+  it("ignores YouTube and unknown failures", () => {
+    expect(getSourceError(tauri("ERROR: [youtube] x: HTTP Error 429"))).toBeNull();
+    expect(getSourceError(tauri("ERROR: [TikTok] 1: Video not available, status code 0"))).toBeNull();
+    expect(getSourceError("ffmpeg not found")).toBeNull();
   });
 });

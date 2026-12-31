@@ -172,6 +172,12 @@ Formats fixes (pas de sélection dynamique) :
 // itag 303 = audio MP3
 ```
 
+### 4 bis. TikTok / Twitch: cache and errors
+
+- `InfoCache` (`info.rs`): TikTok / Twitch metadata kept 10 min in memory, so reopening a link does not run yt-dlp again.
+- Twitch formats: best landscape format first (the UI selects the first entry), portrait versions last.
+- `getSourceError` (`src/lib/error-message.ts`): translates the yt-dlp errors a user can act on (private post, deleted post, blocked IP). Same patterns as `lib/media-errors.ts` in the web repo.
+
 ### 5. Sanitize filename
 
 Logique implémentée en Rust :

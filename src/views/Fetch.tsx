@@ -17,7 +17,7 @@ import {
 	onDownloadProgress,
 } from "@/lib/commands";
 import { resolveLibraryReadyMetadata } from "@/lib/metadata";
-import { getErrorMessage } from "@/lib/error-message";
+import { getErrorMessage, getSourceError } from "@/lib/error-message";
 import type { DownloadFormat, VideoInfo } from "@/lib/types";
 
 export function Fetch() {
@@ -48,16 +48,21 @@ export function Fetch() {
 
 		fetchVideoInfo(url)
 			.then(setInfo)
-			.catch((e: unknown) =>
-				setFetchError(e instanceof Error ? e.message : String(e)),
-			)
+			.catch((e: unknown) => {
+				const known = getSourceError(e);
+				setFetchError(
+					known
+						? t(known.key, { source: known.source })
+						: getErrorMessage(e, t("videoSelect.errorFetch")),
+				);
+			})
 			.finally(() => {
 				setIsLoading(false);
 				clearInterval(timer);
 			});
 
 		return () => clearInterval(timer);
-	}, [url, navigate]);
+	}, [url, navigate, t]);
 
 	useEffect(() => {
 		let unlisten: (() => void) | null = null;
@@ -176,7 +181,10 @@ export function Fetch() {
 			window.dispatchEvent(new Event("download-complete"));
 			toast.success(t("toast.downloadComplete", "Téléchargement terminé"));
 		} catch (e: unknown) {
-			const errorMsg = getErrorMessage(e, t("videoSelect.errorDownload"));
+			const known = getSourceError(e);
+			const errorMsg = known
+				? t(known.key, { source: known.source })
+				: getErrorMessage(e, t("videoSelect.errorDownload"));
 			trackEvent("download_failed", { source, format });
 			setDownloadError(errorMsg);
 		} finally {
