@@ -287,13 +287,15 @@ make lint      # tsc --noEmit
 - `trackPageView()` — appelle `window.umami?.track()` sans arg (capte la route courante)
 - `trackAppStarted()` — async, envoie `app_started` avec version/os/locale
 
-Events trackés : `app_started`, navigation (`page_view`), `download_started/completed/failed`, `metadata_opened_from`, `metadata_saved`, `itunes_cover_searched/selected`, `language_changed`, `analytics_toggled`, `error_reporting_toggled`, `cookies_toggled`.
+Events trackés : `app_started`, navigation (`page_view`), `download_started/completed/failed`, `error_displayed`, `metadata_opened_from`, `metadata_saved`, `itunes_cover_searched/selected`, `language_changed`, `analytics_toggled`, `error_reporting_toggled`, `cookies_toggled`.
+
+`download_failed.reason` and `error_displayed.message` are the website's codes (`MEDIA_PRIVATE`, `MEDIA_UNAVAILABLE`, `SOURCE_BLOCKED`) or `UNKNOWN`, built by `getErrorReason()`. Never send a raw error or a URL. A new source goes in `sourceFromUrl()` (`analytics.ts`) and `getSourceError()` (`error-message.ts`).
 
 Config : `VITE_UMAMI_WEBSITE_ID` (Vite env var). Désactivable via toggle Settings → `analyticsEnabled` dans localStorage.
 
 ### Error Reporting (GlitchTip)
 
-**Frontend** : `@sentry/react` initialisé dans `src/main.tsx` si `VITE_GLITCHTIP_DSN` défini. `<Sentry.ErrorBoundary>` wraps `<App>`. Chaque invoke() dans `commands.ts` appelle `captureIfEnabled()` dans son `.catch()`.
+**Frontend** : `@sentry/react` initialisé dans `src/main.tsx` si `VITE_GLITCHTIP_DSN` défini. `<Sentry.ErrorBoundary>` wraps `<App>`. Chaque invoke() dans `commands.ts` appelle `captureIfEnabled()` dans son `.catch()`. Events are tagged with `command` (and `source` when loading a link). Failures known to `getSourceError()` are not sent: they are not bugs, and Umami counts them.
 
 **Rust** : crate `sentry 0.34` dans `Cargo.toml`. `init_sentry()` dans `lib.rs` utilise `option_env!("GLITCHTIP_DSN")` (évalué à la compilation). Installe automatiquement un panic hook.
 

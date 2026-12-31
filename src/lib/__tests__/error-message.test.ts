@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getErrorMessage, getSourceError } from "@/lib/error-message";
+import { getErrorMessage, getErrorReason, getSourceError } from "@/lib/error-message";
 
 describe("getErrorMessage", () => {
   it("preserves Tauri string errors", () => {
@@ -56,4 +56,11 @@ describe("getSourceError", () => {
     expect(getSourceError(tauri("ERROR: [TikTok] 1: Video not available, status code 0"))).toBeNull();
     expect(getSourceError("ffmpeg not found")).toBeNull();
   });
+});
+
+it("getErrorReason gives the website's codes, and never the raw message", () => {
+  expect(getErrorReason("ERROR: [TikTok] 1: You do not have permission to view this post")).toBe("MEDIA_PRIVATE");
+  expect(getErrorReason("ERROR: [twitch:clips] S: This clip is no longer available")).toBe("MEDIA_UNAVAILABLE");
+  expect(getErrorReason("ERROR: [TikTok] 1: HTTP Error 429")).toBe("SOURCE_BLOCKED");
+  expect(getErrorReason("ERROR: [youtube] x: /home/me/video.mp4")).toBe("UNKNOWN");
 });

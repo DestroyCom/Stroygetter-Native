@@ -1,19 +1,23 @@
 import * as Sentry from "@sentry/react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { sourceFromUrl } from "./analytics";
+import { getSourceError } from "./error-message";
 import type { DownloadSettings } from "./settings";
 import { loadDownloadSettings } from "./settings";
 import type { AudioMetadata, DownloadProgress, DownloadRecord, VideoInfo, WriteMetadataArgs } from "./types";
 
-function captureIfEnabled(err: unknown, context?: Record<string, unknown>): void {
+function captureIfEnabled(err: unknown, tags: Record<string, string>): void {
+  // Private or deleted post, blocked IP: explained to the user and counted in Umami, not a bug
+  if (getSourceError(err)) return;
   if (!loadDownloadSettings().errorReportingEnabled) return;
   if (!import.meta.env.VITE_GLITCHTIP_DSN) return;
-  Sentry.captureException(err, context ? { extra: context } : undefined);
+  Sentry.captureException(err, { tags });
 }
 
 export const fetchVideoInfo = (url: string): Promise<VideoInfo> =>
   invoke<VideoInfo>("fetch_video_info", { url }).catch((e) => {
-    captureIfEnabled(e, { command: "fetch_video_info" });
+    captureIfEnabled(e, { command: "fetch_video_info", source: sourceFromUrl(url) });
     throw e;
   });
 
