@@ -16,9 +16,16 @@ import {
 	fetchVideoInfo,
 	onDownloadProgress,
 } from "@/lib/commands";
-import { resolveLibraryReadyMetadata } from "@/lib/metadata";
+import { resolveLibraryReadyMetadata, resolveSoundcloudMetadata } from "@/lib/metadata";
 import { getErrorMessage } from "@/lib/error-message";
 import type { DownloadFormat, VideoInfo } from "@/lib/types";
+
+/** Error codes returned by the Rust backend (src-tauri/src/soundcloud.rs) */
+const SOUNDCLOUD_ERRORS: Record<string, string> = {
+	SOUNDCLOUD_NOT_TRACK: "videoSelect.errorSoundcloudNotTrack",
+	SOUNDCLOUD_PROTECTED: "videoSelect.errorSoundcloudProtected",
+	SOUNDCLOUD_NOT_FOUND: "videoSelect.errorSoundcloudNotFound",
+};
 
 export function Fetch() {
 	const [searchParams] = useSearchParams();
@@ -48,16 +55,18 @@ export function Fetch() {
 
 		fetchVideoInfo(url)
 			.then(setInfo)
-			.catch((e: unknown) =>
-				setFetchError(e instanceof Error ? e.message : String(e)),
-			)
+			.catch((e: unknown) => {
+				const message = e instanceof Error ? e.message : String(e);
+				const key = SOUNDCLOUD_ERRORS[message];
+				setFetchError(key ? t(key) : message);
+			})
 			.finally(() => {
 				setIsLoading(false);
 				clearInterval(timer);
 			});
 
 		return () => clearInterval(timer);
-	}, [url, navigate]);
+	}, [url, navigate, t]);
 
 	useEffect(() => {
 		let unlisten: (() => void) | null = null;
@@ -153,7 +162,10 @@ export function Fetch() {
 					url.match(/[?&]v=([^&]+)/)?.[1] ??
 					url.match(/youtu\.be\/([A-Za-z0-9_-]{11})/)?.[1] ??
 					"";
-				const meta = await resolveLibraryReadyMetadata(info.title, videoId);
+				const meta =
+					source === "soundcloud"
+						? await resolveSoundcloudMetadata(info)
+						: await resolveLibraryReadyMetadata(info.title, videoId);
 				await downloadLibraryReady({
 					url,
 					title: meta.title,

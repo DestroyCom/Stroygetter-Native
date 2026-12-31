@@ -37,6 +37,7 @@ via un installeur natif Windows / macOS / Linux.
 - YouTube : vidéo (multi-qualité) + audio seul
 - TikTok : vidéo (avec et sans watermark) + audio
 - **Twitch : clips uniquement** (VODs désactivés) — inclus contrairement à la spec initiale
+- **SoundCloud** (added after MVP 1): single tracks only (no playlists), MP3 / WAV / Library Ready. Tags come from SoundCloud itself; lookups only add the album (exact match) and lyrics. "Preview" formats (30 s extracts of Go+ tracks) are refused, never saved. See `src-tauri/src/soundcloud.rs`
 - Cache local SQLite (éviter de re-télécharger)
 - Plateformes : Windows, macOS (Apple Silicon), Linux
 
@@ -71,6 +72,7 @@ src-tauri/
   src/
     db.rs          schéma rusqlite + insert/get_history
     sidecar.rs     runner sidecar async
+    soundcloud.rs  SoundCloud URL parsing, yt-dlp args, error codes
     commands/
       info.rs      fetch_video_info (yt-dlp --dump-json)
       download.rs  download_video, download_audio, download_tiktok, download_twitch
@@ -134,9 +136,11 @@ TikTok   : https://www.tiktok.com/@user/(video|photo)/ID
            https://vm.tiktok.com/XXXX/
            https://www.tiktok.com/t/XXXX/
 Twitch   : https://www.twitch.tv/videos/ID  (clips, pas VODs)
+SoundCloud : https://soundcloud.com/user/track[/s-TOKEN]
+             https://on.soundcloud.com/XXXX
 ```
 
-Fonction `detectSource(url)` → retourne `"youtube" | "tiktok" | "twitch" | null`.
+Fonction `detectSource(url)` → retourne `"youtube" | "tiktok" | "twitch" | "soundcloud" | null`.
 
 ### 2. Métadonnées
 
@@ -196,7 +200,7 @@ export interface VideoInfo {
   duration: number;
   thumbnail: string;
   formats: DownloadFormat[];
-  source: "youtube" | "tiktok" | "twitch";
+  source: "youtube" | "tiktok" | "twitch" | "soundcloud";
 }
 
 export interface DownloadFormat {

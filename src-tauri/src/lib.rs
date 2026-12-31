@@ -2,6 +2,7 @@ mod commands;
 mod db;
 mod pot;
 mod sidecar;
+mod soundcloud;
 
 use commands::settings::DownloadSettingsState;
 use db::DbConn;
