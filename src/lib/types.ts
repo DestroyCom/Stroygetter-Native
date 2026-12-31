@@ -15,13 +15,25 @@ export interface MediaItem {
   hasAudio: boolean;
 }
 
+/** Song details published by the source itself. */
+export interface SongInfo {
+  artist?: string;
+  year?: string;
+  coverUrl?: string;
+  coverUrlFallback?: string;
+}
+
 export interface VideoInfo {
   title: string;
   author: string;
   thumbnail?: string;
   duration?: number;
-  source: "youtube" | "tiktok" | "twitch" | "instagram" | "unknown";
+  source: "youtube" | "tiktok" | "twitch" | "instagram" | "twitter" | "soundcloud" | "unknown";
   formats: FormatEntry[];
+  /** false = silent source (GIFs on X) */
+  hasAudio: boolean;
+  /** SoundCloud only */
+  song?: SongInfo;
   /** Instagram only: the photos and videos of the post. */
   items: MediaItem[];
 }
@@ -49,7 +61,9 @@ export type DownloadFormat =
   | "twitch-audio"
   | "instagram-video"
   | "instagram-audio"
-  | "instagram-photo";
+  | "instagram-photo"
+  | "twitter-video"
+  | "twitter-audio";
 
 export interface DownloadProgress {
   phase: "downloading" | "fetching_cover" | "embedding";

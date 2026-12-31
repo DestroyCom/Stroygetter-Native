@@ -260,6 +260,8 @@ pub async fn fetch_post(
         duration: first.duration.map(f64::round),
         source: "instagram".to_string(),
         formats: vec![],
+        song: None,
+        has_audio: first.has_audio,
         items,
     })
 }

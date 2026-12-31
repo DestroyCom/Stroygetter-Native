@@ -7,19 +7,20 @@ import { GetterInput } from "@/components/custom/GetterInput";
 import { PostItems } from "@/components/custom/PostItems";
 import { VideoLoading } from "@/components/custom/VideoLoading";
 import { VideoSelect } from "@/components/custom/VideoSelect";
-import { trackEvent } from "@/lib/analytics";
+import { sourceFromUrl, trackEvent } from "@/lib/analytics";
 import {
 	downloadAudio,
 	downloadInstagram,
 	downloadLibraryReady,
 	downloadTiktok,
 	downloadTwitch,
+	downloadTwitter,
 	downloadVideo,
 	fetchVideoInfo,
 	onDownloadProgress,
 } from "@/lib/commands";
-import { resolveLibraryReadyMetadata } from "@/lib/metadata";
-import { getErrorMessage, getInstagramErrorKey } from "@/lib/error-message";
+import { resolveLibraryReadyMetadata, resolveSoundcloudMetadata } from "@/lib/metadata";
+import { getErrorMessage, getErrorReason, getSourceError } from "@/lib/error-message";
 import type { DownloadFormat, MediaItem, VideoInfo } from "@/lib/types";
 
 const INSTAGRAM_KIND = {
@@ -57,16 +58,17 @@ export function Fetch() {
 		fetchVideoInfo(url)
 			.then(setInfo)
 			.catch((e: unknown) => {
-				const key = getInstagramErrorKey(e);
-				// Codes only: raw errors can contain the URL
-				if (key) {
-					trackEvent("error_displayed", {
-						type: "video_load_error",
-						source: "instagram",
-						message: String(e),
-					});
-				}
-				setFetchError(key ? t(key) : e instanceof Error ? e.message : String(e));
+				trackEvent("error_displayed", {
+					type: "video_load_error",
+					source: sourceFromUrl(url),
+					message: getErrorReason(e),
+				});
+				const known = getSourceError(e);
+				setFetchError(
+					known
+						? t(known.key, { source: known.source })
+						: getErrorMessage(e, t("videoSelect.errorFetch")),
+				);
 			})
 			.finally(() => {
 				setIsLoading(false);
@@ -74,7 +76,7 @@ export function Fetch() {
 			});
 
 		return () => clearInterval(timer);
-	}, [url, navigate]);
+	}, [url, navigate, t]);
 
 	useEffect(() => {
 		let unlisten: (() => void) | null = null;
@@ -108,6 +110,7 @@ export function Fetch() {
 			fmt === "wav" ||
 			fmt === "tiktok-audio" ||
 			fmt === "twitch-audio" ||
+			fmt === "twitter-audio" ||
 			fmt === "instagram-audio"
 				? "audio"
 				: fmt === "library-ready"
@@ -189,12 +192,23 @@ export function Fetch() {
 					info.author,
 					target.imageUrl,
 				);
+			} else if (fmt === "twitter-video" || fmt === "twitter-audio") {
+				await downloadTwitter(
+					url,
+					fmt === "twitter-audio" ? "audio" : quality,
+					info.title,
+					info.author,
+					info.thumbnail,
+				);
 			} else if (fmt === "library-ready") {
 				const videoId =
 					url.match(/[?&]v=([^&]+)/)?.[1] ??
 					url.match(/youtu\.be\/([A-Za-z0-9_-]{11})/)?.[1] ??
 					"";
-				const meta = await resolveLibraryReadyMetadata(info.title, videoId);
+				const meta =
+					source === "soundcloud"
+						? await resolveSoundcloudMetadata(info)
+						: await resolveLibraryReadyMetadata(info.title, videoId);
 				await downloadLibraryReady({
 					url,
 					title: meta.title,
@@ -217,15 +231,11 @@ export function Fetch() {
 			window.dispatchEvent(new Event("download-complete"));
 			toast.success(t("toast.downloadComplete", "Téléchargement terminé"));
 		} catch (e: unknown) {
-			const key = getInstagramErrorKey(e);
-			trackEvent("download_failed", {
-				source,
-				format,
-				...(key && { reason: String(e) }),
-			});
-			const errorMsg = key
-				? t(key)
+			const known = getSourceError(e);
+			const errorMsg = known
+				? t(known.key, { source: known.source })
 				: getErrorMessage(e, t("videoSelect.errorDownload"));
+			trackEvent("download_failed", { source, format, reason: getErrorReason(e) });
 			setDownloadError(errorMsg);
 		} finally {
 			setIsDownloading(false);

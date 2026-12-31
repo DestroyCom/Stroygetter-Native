@@ -1,6 +1,7 @@
-use crate::commands::settings::{build_common_args, build_youtube_args, DownloadSettingsState};
+use crate::commands::settings::{build_audio_source_args, build_common_args, build_youtube_args, DownloadSettingsState};
 use crate::db::{self, DbConn, DownloadRecord};
 use crate::sidecar;
+use crate::twitter;
 use serde::Serialize;
 use std::fs::OpenOptions;
 use std::io::ErrorKind;
@@ -321,7 +322,7 @@ pub async fn download_audio(
     let out = reserve_unique_path(&effective_dir(settings.download_dir.as_deref()).join(format!("{}.{}", safe, ext)))?;
     let out_str = out.to_string_lossy().to_string();
 
-    let mut args = build_youtube_args();
+    let mut args = build_audio_source_args(&url);
     args.extend([
         "-x".to_string(),
         "--audio-format".to_string(), ext.to_string(),
@@ -451,9 +452,15 @@ pub async fn download_twitch(
 
     // out already exists as an empty reservation placeholder — without this,
     // yt-dlp treats it as "already downloaded" and skips the real download.
-    let mut args = vec!["--force-overwrites".to_string()];
+    let mut args = vec!["--no-playlist".to_string(), "--force-overwrites".to_string()];
     if is_audio {
-        args.extend(["-x".to_string(), "--audio-format".to_string(), "mp3".to_string()]);
+        args.extend([
+            "-f".to_string(),
+            "bestaudio/best".to_string(),
+            "-x".to_string(),
+            "--audio-format".to_string(), "mp3".to_string(),
+            "--audio-quality".to_string(), "192K".to_string(),
+        ]);
         if let Some(ffmpeg) = get_sidecar_exe("ffmpeg") {
             args.push("--ffmpeg-location".to_string());
             args.push(ffmpeg);
@@ -476,6 +483,71 @@ pub async fn download_twitch(
     log::info!("download_twitch: complete → {out_str}");
 
     let fmt = if is_audio { "twitch-audio" } else { "twitch-video" };
+    let db = app.state::<DbConn>();
+    let conn = db.0.lock().map_err(|e| e.to_string())?;
+    db::insert(&conn, &record_from(&url, &title, &author, thumbnail.as_deref(), fmt, &out_str))
+        .map_err(|e| e.to_string())?;
+
+    Ok(out_str)
+}
+
+#[tauri::command]
+pub async fn download_twitter(
+    app: AppHandle,
+    dl_settings: State<'_, DownloadSettingsState>,
+    url: String,
+    format_id: String,
+    title: String,
+    author: String,
+    thumbnail: Option<String>,
+) -> Result<String, String> {
+    let settings = dl_settings.0.lock().map_err(|e| e.to_string())?.clone();
+    let url = twitter::canonical_url(&url).ok_or_else(|| "TWITTER_UNSUPPORTED_URL".to_string())?;
+    validate_format_id(&format_id)?;
+    let safe = sanitize(&title);
+    let is_audio = format_id == "audio";
+    let ext = if is_audio { "mp3" } else { "mp4" };
+    let out = reserve_unique_path(&effective_dir(settings.download_dir.as_deref()).join(format!("{}.{}", safe, ext)))?;
+    let out_str = out.to_string_lossy().to_string();
+
+    let mut args = twitter::build_args();
+    // out already exists as an empty reservation placeholder — without this,
+    // yt-dlp treats it as "already downloaded" and skips the real download.
+    args.push("--force-overwrites".to_string());
+    if is_audio {
+        args.extend([
+            "-f".to_string(), "bestaudio/best".to_string(),
+            "-x".to_string(),
+            "--audio-format".to_string(), "mp3".to_string(),
+            "--audio-quality".to_string(), "192K".to_string(),
+        ]);
+    } else {
+        args.extend([
+            "-f".to_string(), twitter::format_selector(&format_id),
+            "--merge-output-format".to_string(), "mp4".to_string(),
+        ]);
+    }
+    // Needed for the MP3 conversion, and to merge HLS video and audio streams
+    if let Some(ffmpeg) = get_sidecar_exe("ffmpeg") {
+        args.push("--ffmpeg-location".to_string());
+        args.push(ffmpeg);
+    }
+
+    log::info!("download_twitter: start url={url} format_id={format_id}");
+    let result = if is_audio {
+        run_audio_download(&app, args, &url, &out, &settings).await
+    } else {
+        args.extend(["-o".to_string(), out_str.clone(), url.clone()]);
+        run_with_progress(&app, "yt-dlp", args, "downloading", &settings).await.map(|_| ())
+    };
+    if let Err(ref e) = result {
+        let _ = std::fs::remove_file(&out);
+        log::error!("download_twitter: failed — {e}");
+        return Err(e.clone());
+    }
+    log::info!("download_twitter: complete → {out_str}");
+
+    let fmt = if is_audio { "twitter-audio" } else { "twitter-video" };
     let db = app.state::<DbConn>();
     let conn = db.0.lock().map_err(|e| e.to_string())?;
     db::insert(&conn, &record_from(&url, &title, &author, thumbnail.as_deref(), fmt, &out_str))

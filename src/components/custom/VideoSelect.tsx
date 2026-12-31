@@ -39,16 +39,24 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
 
   const INSTAGRAM_TABS: TabDef[] = [
     { id: "instagram-video", label: t("videoSelect.formatInstagramVideo"), sub: t("videoSelect.formatInstagramVideoSub"), Icon: Film },
-    ...(info.items[0]?.hasAudio
-      ? [{ id: "instagram-audio" as const, label: t("videoSelect.formatInstagramAudio"), sub: t("videoSelect.formatInstagramAudioSub"), Icon: Music }]
-      : []),
+    { id: "instagram-audio", label: t("videoSelect.formatInstagramAudio"), sub: t("videoSelect.formatInstagramAudioSub"), Icon: Music },
   ];
+
+  const TWITTER_TABS: TabDef[] = [
+    { id: "twitter-video", label: t("videoSelect.formatTwitterVideo"), sub: t("videoSelect.formatTwitterVideoSub"), Icon: Film },
+    { id: "twitter-audio", label: t("videoSelect.formatTwitterAudio"), sub: t("videoSelect.formatTwitterAudioSub"), Icon: Music },
+  ];
+
+  // SoundCloud is audio only: same outputs as YouTube, minus the video
+  const SOUNDCLOUD_TABS = YOUTUBE_TABS.filter((tab) => tab.id !== "mp4");
 
   const TABS = {
     youtube: YOUTUBE_TABS,
     tiktok: TIKTOK_TABS,
     twitch: TWITCH_TABS,
-    instagram: INSTAGRAM_TABS,
+    soundcloud: SOUNDCLOUD_TABS,
+    twitter: TWITTER_TABS.filter((tab) => tab.id !== "twitter-audio" || info.hasAudio),
+    instagram: INSTAGRAM_TABS.filter((tab) => tab.id !== "instagram-audio" || info.hasAudio),
     unknown: YOUTUBE_TABS,
   }[info.source];
 
@@ -136,8 +144,8 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
             </Select>
           )}
 
-          {/* Quality selector — Twitch */}
-          {fmt === "twitch-video" && info.formats.length > 0 && (
+          {/* Quality selector — Twitch / X */}
+          {(fmt === "twitch-video" || fmt === "twitter-video") && info.formats.length > 0 && (
             <Select value={selectedQuality} onValueChange={setSelectedQuality} disabled={isDownloading}>
               <SelectTrigger className="w-full border-white/10 bg-stroy-950 text-white">
                 <SelectValue placeholder={t("videoSelect.selectQuality")} />
@@ -155,8 +163,8 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
             <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-stroy-700 p-4 sm:grid sm:grid-cols-[56px_1fr_auto] sm:items-center sm:gap-4">
               <div className="hidden size-14 items-center justify-center rounded-lg border border-white/10 bg-stroy-900 text-2xl text-white/40 sm:flex">♪</div>
               <div>
-                <p className="mb-1 text-sm font-bold">{t("videoSelect.libraryReadyCalloutTitle")}</p>
-                <p className="text-xs leading-snug text-white/70">{t("videoSelect.libraryReadyCalloutDesc")}</p>
+                <p className="mb-1 text-sm font-bold">{t(info.source === "soundcloud" ? "videoSelect.soundcloudLibraryReadyTitle" : "videoSelect.libraryReadyCalloutTitle")}</p>
+                <p className="text-xs leading-snug text-white/70">{t(info.source === "soundcloud" ? "videoSelect.soundcloudLibraryReadyDesc" : "videoSelect.libraryReadyCalloutDesc")}</p>
               </div>
               <div className="flex flex-row gap-3 font-mono text-[10px] text-white/55 sm:flex-col sm:gap-1 sm:whitespace-nowrap">
                 <span className="before:mr-1 before:text-stroy-200 before:content-['✓']">{t("videoSelect.libraryReadyCoverArt")}</span>

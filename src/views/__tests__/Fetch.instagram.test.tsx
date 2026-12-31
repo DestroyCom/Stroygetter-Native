@@ -21,7 +21,7 @@ function open(result: MediaItem[] | string, download: () => Promise<string> = as
     if (command === "download_instagram") return download();
     if (command !== "fetch_video_info") return undefined;
     if (typeof result === "string") throw result;
-    return { title: "Hello", author: "nasa", source: "instagram", formats: [], items: result };
+    return { title: "Hello", author: "nasa", source: "instagram", formats: [], hasAudio: result[0]?.hasAudio ?? false, items: result };
   });
   render(
     <MemoryRouter initialEntries={[`/fetch?url=${encodeURIComponent(URL)}`]}>
