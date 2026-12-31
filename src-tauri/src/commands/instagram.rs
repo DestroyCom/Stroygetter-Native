@@ -1,5 +1,5 @@
 use crate::commands::download::{
-    effective_dir, get_sidecar_exe, record_from, reserve_unique_path, run_with_progress, sanitize,
+    effective_dir, extract_in_temp_dir, get_sidecar_exe, record_from, reserve_unique_path, run_with_progress, sanitize,
     validate_url,
 };
 use crate::commands::info::VideoInfo;
@@ -319,8 +319,17 @@ pub async fn download_instagram(
             let audio_only = kind == "audio";
             let ext = if audio_only { "mp3" } else { "mp4" };
             let out = reserve_unique_path(&dir.join(format!("{safe}.{ext}")))?;
-            let args = video_args(&url, item, audio_only, get_sidecar_exe("ffmpeg"), &out.to_string_lossy());
-            if let Err(e) = run_with_progress(&app, "yt-dlp", args, "downloading", &settings).await {
+            let download = |path: String| {
+                let args = video_args(&url, item, audio_only, get_sidecar_exe("ffmpeg"), &path);
+                let (app, settings) = (&app, &settings);
+                async move { run_with_progress(app, "yt-dlp", args, "downloading", settings).await.map(|_| ()) }
+            };
+            let result = if audio_only {
+                extract_in_temp_dir(&out, download).await
+            } else {
+                download(out.to_string_lossy().to_string()).await
+            };
+            if let Err(e) = result {
                 let _ = std::fs::remove_file(&out);
                 log::error!("download_instagram: failed — {e}");
                 return Err(map_error(e));

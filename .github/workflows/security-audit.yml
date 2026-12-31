@@ -1,0 +1,39 @@
+name: Security audit
+
+# Fails when a dependency has a known vulnerability. GitHub notifies about
+# failed scheduled runs, so a new advisory does not go unseen.
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - package-lock.json
+      - src-tauri/Cargo.lock
+      - src-tauri/.cargo/audit.toml
+      - .github/workflows/security-audit.yml
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - run: npm audit --audit-level=high
+
+  cargo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit
+        working-directory: src-tauri

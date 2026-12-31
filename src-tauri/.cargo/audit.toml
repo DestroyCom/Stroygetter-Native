@@ -1,0 +1,13 @@
+# Known advisories, all from sentry 0.34 (rustls 0.22, rustls-webpki 0.102).
+# The sentry upgrade needs a code change and pulls in aws-lc-sys: remove these
+# entries with it.
+[advisories]
+ignore = [
+  "RUSTSEC-2026-0346",
+  "RUSTSEC-2026-0349",
+  "RUSTSEC-2026-0049",
+  "RUSTSEC-2026-0098",
+  "RUSTSEC-2026-0099",
+  "RUSTSEC-2026-0104",
+  "RUSTSEC-2026-0382",
+]

@@ -186,7 +186,13 @@ Formats fixes (pas de sélection dynamique) :
 - Without an account Instagram only shows public posts and limits how many. yt-dlp needs browser impersonation (`curl_cffi`), bundled in the official yt-dlp executables: do not replace the sidecar with a build that lacks it.
 - Errors are codes (`INSTAGRAM_UNSUPPORTED`, `INSTAGRAM_RATE_LIMITED`, `INSTAGRAM_LOGIN_REQUIRED`) translated by `getInstagramErrorKey`.
 
-### 5. Sanitize filename
+### 5. Extraction audio
+
+yt-dlp extrait l'audio (`-x`) dans un dossier temporaire, puis le fichier est copié dans le dossier de
+téléchargement (`extract_in_temp_dir`). Ne pas donner à yt-dlp un chemin du dossier de téléchargement :
+il passe par un `<titre>.mp4` intermédiaire qu'il supprime, et effaçait la vidéo du même titre.
+
+### 6. Sanitize filename
 
 Logique implémentée en Rust :
 
