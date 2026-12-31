@@ -1,4 +1,5 @@
 use crate::commands::settings::{build_common_args, build_youtube_args, DownloadSettingsState};
+use crate::commands::instagram::{self, MediaItem};
 use crate::sidecar;
 use crate::soundcloud;
 use crate::twitter;
@@ -25,6 +26,8 @@ pub struct VideoInfo {
     pub duration: Option<f64>,
     pub source: String,
     pub formats: Vec<FormatEntry>,
+    /// Photos and videos of the post (Instagram only)
+    pub items: Vec<MediaItem>,
     /// Song details published by the source itself (SoundCloud only)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub song: Option<SongInfo>,
@@ -108,6 +111,8 @@ fn detect_source(url: &str) -> &'static str {
         "tiktok"
     } else if url.contains("twitch.tv") || url.contains("clips.twitch.tv") {
         "twitch"
+    } else if url.contains("instagram.com") {
+        "instagram"
     } else if twitter::is_twitter_url(url) {
         "twitter"
     } else if soundcloud::is_soundcloud_url(url) {
@@ -243,6 +248,9 @@ pub async fn fetch_video_info(
     }
 
     let settings = dl_settings.0.lock().map_err(|e| e.to_string())?.clone();
+    if source == "instagram" {
+        return instagram::fetch_post(&app, &settings, &url).await;
+    }
     let mut args = build_common_args(&settings);
     if source == "twitter" {
         args.extend(twitter::build_args());
@@ -315,6 +323,7 @@ pub async fn fetch_video_info(
         duration: info.duration.map(f64::round),
         source: source.to_string(),
         formats,
+        items: vec![],
         has_audio,
         song,
     };
@@ -341,6 +350,11 @@ mod tests {
     #[test]
     fn detect_source_twitch() {
         assert_eq!(detect_source("https://clips.twitch.tv/abc"), "twitch");
+    }
+
+    #[test]
+    fn detect_source_instagram() {
+        assert_eq!(detect_source("https://www.instagram.com/reel/abc/"), "instagram");
     }
 
     #[test]
@@ -476,6 +490,7 @@ mod tests {
             duration: None,
             source: "twitch".to_string(),
             formats: vec![],
+            items: vec![],
             has_audio: true,
             song: None,
         };

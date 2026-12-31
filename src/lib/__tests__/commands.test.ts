@@ -11,7 +11,7 @@ vi.mock("@/lib/settings", () => ({
   loadDownloadSettings: () => ({ errorReportingEnabled: true }),
 }));
 
-import { downloadAudio, fetchVideoInfo } from "@/lib/commands";
+import { downloadAudio, downloadInstagram, fetchVideoInfo } from "@/lib/commands";
 
 describe("error reporting", () => {
   beforeEach(() => {
@@ -39,6 +39,19 @@ describe("error reporting", () => {
     invoke.mockRejectedValueOnce("SOUNDCLOUD_PROTECTED");
     await expect(fetchVideoInfo("https://soundcloud.com/a/b")).rejects.toBeTruthy();
     expect(captureException).not.toHaveBeenCalled();
+  });
+
+  it("tags Instagram failures, except the ones a user can cause", async () => {
+    const url = "https://www.instagram.com/p/abc/";
+    invoke.mockRejectedValueOnce("INSTAGRAM_LOGIN_REQUIRED");
+    await expect(downloadInstagram(url, 1, "video", "t", "a")).rejects.toBe("INSTAGRAM_LOGIN_REQUIRED");
+    expect(captureException).not.toHaveBeenCalled();
+
+    invoke.mockRejectedValueOnce("ffmpeg crashed");
+    await expect(downloadInstagram(url, 1, "video", "t", "a")).rejects.toBe("ffmpeg crashed");
+    expect(captureException).toHaveBeenCalledWith("ffmpeg crashed", {
+      tags: { command: "download_instagram", kind: "video" },
+    });
   });
 
   it("does not report failures that are not bugs", async () => {

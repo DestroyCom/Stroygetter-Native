@@ -120,6 +120,7 @@ pub fn run() {
             commands::download::download_audio,
             commands::download::download_tiktok,
             commands::download::download_twitch,
+            commands::instagram::download_instagram,
             commands::download::download_twitter,
             commands::library_ready::download_library_ready,
             commands::metadata_editor::read_audio_metadata,

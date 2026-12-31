@@ -34,6 +34,10 @@ const SOURCE_ERRORS: Array<[RegExp, string]> = [
   [/SOUNDCLOUD_NOT_TRACK/, "videoSelect.errorSoundcloudNotTrack"],
   [/SOUNDCLOUD_PROTECTED|\[soundcloud\].*DRM protected/i, "videoSelect.errorSoundcloudProtected"],
   [/SOUNDCLOUD_NOT_FOUND|\[soundcloud\].*HTTP Error 404/i, "videoSelect.errorSoundcloudNotFound"],
+  // Instagram: codes from src-tauri/src/commands/instagram.rs
+  [/INSTAGRAM_UNSUPPORTED/, "videoSelect.errorInstagramUnsupported"],
+  [/INSTAGRAM_RATE_LIMITED/, "videoSelect.errorInstagramRateLimited"],
+  [/INSTAGRAM_LOGIN_REQUIRED/, "videoSelect.errorInstagramLoginRequired"],
   // yt-dlp words TikTok's status 10204 this way, but TikTok also sends it for deleted posts
   [/IP address is blocked/i, "videoSelect.errorMediaMissingOrBlocked"],
   [/HTTP Error 429|Too Many Requests/i, "videoSelect.errorSourceBlocked"],
@@ -52,7 +56,7 @@ const SOURCE_ERRORS: Array<[RegExp, string]> = [
   [/TWITTER_UNSUPPORTED_URL/, "videoSelect.errorTwitterUnsupportedUrl"],
 ];
 
-// The last one covers our own X codes, and "No suitable extractor": yt-dlp is only restricted
+// The X one covers our own codes, and "No suitable extractor": yt-dlp is only restricted
 // to one extractor for X posts, where it means that the post just links to another site.
 const SOURCES: Array<[RegExp, string]> = [
   [/ERROR: \[[\w.:]*tiktok/i, "TikTok"],
@@ -61,10 +65,11 @@ const SOURCES: Array<[RegExp, string]> = [
   [/ERROR: \[[\w.:]*twitch/i, "Twitch"],
   [/ERROR: \[twitter|ERROR: No suitable extractor|^TWITTER_/, "X"],
   [/ERROR: \[soundcloud|^SOUNDCLOUD_/, "SoundCloud"],
+  [/^INSTAGRAM_/, "Instagram"],
 ];
 
 /**
- * Translation key for the TikTok / Twitch / X / SoundCloud failures a user can act on, read from yt-dlp's
+ * Translation key for the TikTok / Twitch / X / SoundCloud / Instagram failures a user can act on, read from yt-dlp's
  * ERROR lines. Null for anything else, YouTube included: the raw message is shown.
  */
 export function getSourceError(error: unknown): { key: string; source: string } | null {

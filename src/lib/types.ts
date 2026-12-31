@@ -4,6 +4,17 @@ export interface FormatEntry {
   qualityLabel?: string;
 }
 
+export interface MediaItem {
+  /** 1-based position in the post. */
+  index: number;
+  kind: "photo" | "video";
+  imageUrl?: string | null;
+  /** data: URL */
+  preview?: string | null;
+  duration?: number | null;
+  hasAudio: boolean;
+}
+
 /** Song details published by the source itself. */
 export interface SongInfo {
   artist?: string;
@@ -17,12 +28,14 @@ export interface VideoInfo {
   author: string;
   thumbnail?: string;
   duration?: number;
-  source: "youtube" | "tiktok" | "twitch" | "twitter" | "soundcloud" | "unknown";
+  source: "youtube" | "tiktok" | "twitch" | "instagram" | "twitter" | "soundcloud" | "unknown";
   formats: FormatEntry[];
   /** false = silent source (GIFs on X) */
   hasAudio: boolean;
   /** SoundCloud only */
   song?: SongInfo;
+  /** Instagram only: the photos and videos of the post. */
+  items: MediaItem[];
 }
 
 export interface DownloadRecord {
@@ -46,6 +59,9 @@ export type DownloadFormat =
   | "tiktok-audio"
   | "twitch-video"
   | "twitch-audio"
+  | "instagram-video"
+  | "instagram-audio"
+  | "instagram-photo"
   | "twitter-video"
   | "twitter-audio";
 

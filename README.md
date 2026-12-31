@@ -1,6 +1,6 @@
 # StroyGetter Native
 
-> Desktop client for [StroyGetter](https://stroygetter.fr) — download from YouTube, TikTok, Twitch, X (Twitter) and SoundCloud directly on your computer, no server required.
+> Desktop client for [StroyGetter](https://stroygetter.fr) — download from YouTube, TikTok, Twitch, Instagram, X (Twitter) and SoundCloud directly on your computer, no server required.
 
 [![Latest release](https://img.shields.io/github/v/release/DestroyCom/Stroygetter-Native?style=flat-square&color=6d28d9)](https://github.com/DestroyCom/Stroygetter-Native/releases/latest)
 [![Check](https://img.shields.io/github/actions/workflow/status/DestroyCom/Stroygetter-Native/check.yml?label=checks&style=flat-square)](https://github.com/DestroyCom/Stroygetter-Native/actions/workflows/check.yml)
@@ -13,6 +13,7 @@
 - **YouTube** — multi-quality video or audio only (MP3 192K)
 - **TikTok** — video with or without watermark, or audio
 - **Twitch** — clips
+- **Instagram** — public reels, videos, photos and carousels, or audio only. Posts that need an account work through the browser cookies option in Settings
 - **X (Twitter)** — videos and GIFs from public posts, or audio (MP3). Protected and age-restricted posts need the browser cookies setting
 - **SoundCloud** — single tracks as MP3, WAV or Library Ready
 - **Library Ready** — audio download with full metadata: title, artist, high-res artwork (iTunes), synced lyrics (LRClib), embedded ID3 tags

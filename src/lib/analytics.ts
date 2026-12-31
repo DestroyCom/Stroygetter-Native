@@ -48,6 +48,7 @@ const SOURCE_HOSTS: Array<[RegExp, string]> = [
   [/(^|\.)twitch\.tv$/, "twitch"],
   [/(^|\.)(x|twitter)\.com$/, "twitter"],
   [/(^|\.)soundcloud\.com$/, "soundcloud"],
+  [/(^|\.)instagram\.com$/, "instagram"],
 ];
 
 /** Source name for a link that could not be loaded: the link itself is never reported. */

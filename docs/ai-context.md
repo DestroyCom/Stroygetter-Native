@@ -36,6 +36,7 @@ via un installeur natif Windows / macOS / Linux.
 
 - YouTube : vidéo (multi-qualité) + audio seul
 - TikTok : vidéo (avec et sans watermark) + audio
+- Instagram (added after MVP 1): reels, videos, photos, carousels, audio of a single video
 - **Twitch : clips uniquement** (VODs désactivés) — inclus contrairement à la spec initiale
 - **X (Twitter)**: videos and GIFs of public posts, MP4 or MP3 (added after MVP 1)
 - **SoundCloud** (added after MVP 1): single tracks only (no playlists), MP3 / WAV / Library Ready. Tags come from SoundCloud itself; lookups only add the album (exact match) and lyrics. "Preview" formats (30 s extracts of Go+ tracks) are refused, never saved. See `src-tauri/src/soundcloud.rs`
@@ -77,6 +78,7 @@ src-tauri/
     commands/
       info.rs      fetch_video_info (yt-dlp --dump-json)
       download.rs  download_video, download_audio, download_tiktok, download_twitch, download_twitter
+      instagram.rs  Instagram branch of fetch_video_info + download_instagram
       library_ready.rs  download_library_ready (pipeline yt-dlp → ffmpeg)
     lib.rs         builder Tauri, tous les commands enregistrés
     main.rs        point d'entrée
@@ -102,6 +104,9 @@ Frontend (React/Vite)
   └─ invoke("download_twitch", { url, title })
   └─ invoke("download_twitter", { url, formatId, title, author, thumbnail })   ← formatId "audio" = MP3
        └─ src-tauri/src/commands/download.rs
+
+  └─ invoke("download_instagram", { url, item, kind, imageUrl, title, author })   ← kind: "video" | "audio" | "photo"
+       └─ src-tauri/src/commands/instagram.rs
 
   └─ invoke("download_library_ready", { url, title })
        └─ src-tauri/src/commands/library_ready.rs
@@ -138,12 +143,13 @@ TikTok   : https://www.tiktok.com/@user/(video|photo)/ID
            https://vm.tiktok.com/XXXX/
            https://www.tiktok.com/t/XXXX/
 Twitch   : https://www.twitch.tv/videos/ID  (clips, pas VODs)
+Instagram: https://www.instagram.com/(p|reel|reels|tv)/ID, /<user>/reel/ID, /share/reel/ID
 X        : https://x.com/user/status/ID[/video/N] (also twitter.com, mobile hosts, /i/status/)
 SoundCloud : https://soundcloud.com/user/track[/s-TOKEN]
              https://on.soundcloud.com/XXXX
 ```
 
-Fonction `detectSource(url)` → retourne `"youtube" | "tiktok" | "twitch" | "twitter" | "soundcloud" | null`.
+Fonction `detectSource(url)` → retourne `"youtube" | "tiktok" | "twitch" | "instagram" | "twitter" | "soundcloud" | null`.
 
 X (Twitter) lives in `src-tauri/src/twitter.rs`: canonical URL, format list and yt-dlp args.
 Always call yt-dlp with `twitter::build_args()`: `--use-extractors twitter` stops it from following links
@@ -190,6 +196,14 @@ Formats fixes (pas de sélection dynamique) :
 - Twitch formats: best landscape format first (the UI selects the first entry), portrait versions last.
 - `getSourceError` (`src/lib/error-message.ts`): translates the yt-dlp errors a user can act on (private post, deleted post, blocked IP). Same patterns as `lib/media-errors.ts` in the web repo.
 
+### 4 ter. Instagram
+
+- Everything goes through yt-dlp, photos included: `-J --ignore-no-formats-error` returns entries without formats but with `thumbnails`, the largest one being the photo.
+- A post is a list of `MediaItem` (`VideoInfo.items`). `index` is the position in the post, passed to yt-dlp as `-I`. A lone video uses `VideoSelect`, anything else `PostItems`.
+- Previews are `data:` URLs built in Rust: Instagram's CDN forbids showing its images from another origin. For the same reason the history keeps no thumbnail.
+- Without an account Instagram only shows public posts and limits how many. yt-dlp needs browser impersonation (`curl_cffi`), bundled in the official yt-dlp executables: do not replace the sidecar with a build that lacks it.
+- Errors are codes (`INSTAGRAM_UNSUPPORTED`, `INSTAGRAM_RATE_LIMITED`, `INSTAGRAM_LOGIN_REQUIRED`) translated by `getSourceError`.
+
 ### 5. Extraction audio
 
 yt-dlp extrait l'audio (`-x`) dans un dossier temporaire, puis le fichier est copié dans le dossier de
@@ -220,7 +234,8 @@ export interface VideoInfo {
   duration: number;
   thumbnail: string;
   formats: DownloadFormat[];
-  source: "youtube" | "tiktok" | "twitch" | "twitter" | "soundcloud";
+  source: "youtube" | "tiktok" | "twitch" | "instagram" | "twitter" | "soundcloud";
+  items: MediaItem[]; // Instagram only
 }
 
 export interface DownloadFormat {
@@ -307,7 +322,7 @@ make lint      # tsc --noEmit
 
 Events trackés : `app_started`, navigation (`page_view`), `download_started/completed/failed`, `error_displayed`, `metadata_opened_from`, `metadata_saved`, `itunes_cover_searched/selected`, `language_changed`, `analytics_toggled`, `error_reporting_toggled`, `cookies_toggled`.
 
-`download_failed.reason` and `error_displayed.message` are the website's codes (`MEDIA_PRIVATE`, `MEDIA_UNAVAILABLE`, `MEDIA_MISSING_OR_BLOCKED`, `SOURCE_BLOCKED`, SoundCloud's own `SOUNDCLOUD_*`) or `UNKNOWN`, built by `getErrorReason()`. Never send a raw error or a URL. A new source goes in `sourceFromUrl()` (`analytics.ts`) and `getSourceError()` (`error-message.ts`).
+`download_failed.reason` and `error_displayed.message` are the website's codes (`MEDIA_PRIVATE`, `MEDIA_UNAVAILABLE`, `MEDIA_MISSING_OR_BLOCKED`, `SOURCE_BLOCKED`, `SOUNDCLOUD_*` and `INSTAGRAM_*`) or `UNKNOWN`, built by `getErrorReason()`. Never send a raw error or a URL. A new source goes in `sourceFromUrl()` (`analytics.ts`) and `getSourceError()` (`error-message.ts`).
 
 Config : `VITE_UMAMI_WEBSITE_ID` (Vite env var). Désactivable via toggle Settings → `analyticsEnabled` dans localStorage.
 

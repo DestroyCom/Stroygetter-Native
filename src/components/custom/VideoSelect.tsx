@@ -37,6 +37,11 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
     { id: "twitch-audio", label: t("videoSelect.formatTwitchAudio"), sub: t("videoSelect.formatTwitchAudioSub"), Icon: Music },
   ];
 
+  const INSTAGRAM_TABS: TabDef[] = [
+    { id: "instagram-video", label: t("videoSelect.formatInstagramVideo"), sub: t("videoSelect.formatInstagramVideoSub"), Icon: Film },
+    { id: "instagram-audio", label: t("videoSelect.formatInstagramAudio"), sub: t("videoSelect.formatInstagramAudioSub"), Icon: Music },
+  ];
+
   const TWITTER_TABS: TabDef[] = [
     { id: "twitter-video", label: t("videoSelect.formatTwitterVideo"), sub: t("videoSelect.formatTwitterVideoSub"), Icon: Film },
     { id: "twitter-audio", label: t("videoSelect.formatTwitterAudio"), sub: t("videoSelect.formatTwitterAudioSub"), Icon: Music },
@@ -51,11 +56,11 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
     twitch: TWITCH_TABS,
     soundcloud: SOUNDCLOUD_TABS,
     twitter: TWITTER_TABS.filter((tab) => tab.id !== "twitter-audio" || info.hasAudio),
+    instagram: INSTAGRAM_TABS.filter((tab) => tab.id !== "instagram-audio" || info.hasAudio),
     unknown: YOUTUBE_TABS,
   }[info.source];
-  const defaultFmt: DownloadFormat = info.source === "tiktok" ? "tiktok-no-watermark" : info.source === "twitch" ? "twitch-video" : info.source === "twitter" ? "twitter-video" : "library-ready";
 
-  const [fmt, setFmt] = useState<DownloadFormat>(defaultFmt);
+  const [fmt, setFmt] = useState<DownloadFormat>(TABS[0].id);
   const [selectedQuality, setSelectedQuality] = useState<string>(info.formats[0]?.itag ?? info.formats[0]?.formatId ?? "");
 
   const currentTab = TABS.find((t) => t.id === fmt) ?? TABS[0];

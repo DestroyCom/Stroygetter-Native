@@ -4,11 +4,13 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { GetterInput } from "@/components/custom/GetterInput";
+import { PostItems } from "@/components/custom/PostItems";
 import { VideoLoading } from "@/components/custom/VideoLoading";
 import { VideoSelect } from "@/components/custom/VideoSelect";
 import { sourceFromUrl, trackEvent } from "@/lib/analytics";
 import {
 	downloadAudio,
+	downloadInstagram,
 	downloadLibraryReady,
 	downloadTiktok,
 	downloadTwitch,
@@ -19,7 +21,13 @@ import {
 } from "@/lib/commands";
 import { resolveLibraryReadyMetadata, resolveSoundcloudMetadata } from "@/lib/metadata";
 import { getErrorMessage, getErrorReason, getSourceError } from "@/lib/error-message";
-import type { DownloadFormat, VideoInfo } from "@/lib/types";
+import type { DownloadFormat, MediaItem, VideoInfo } from "@/lib/types";
+
+const INSTAGRAM_KIND = {
+	"instagram-video": "video",
+	"instagram-audio": "audio",
+	"instagram-photo": "photo",
+} as const;
 
 export function Fetch() {
 	const [searchParams] = useSearchParams();
@@ -86,19 +94,30 @@ export function Fetch() {
 		};
 	}, []);
 
-	const handleDownload = async (fmt: DownloadFormat, quality: string) => {
+	const handleDownload = async (
+		fmt: DownloadFormat,
+		quality: string,
+		item?: MediaItem,
+	) => {
 		if (!info) return;
 		setDownloadError(null);
 		setIsDownloading(true);
 		setProgress(0);
 
 		const source = info.source;
-		const format: "video" | "audio" | "library_ready" =
-			fmt === "mp3" || fmt === "wav" || fmt === "tiktok-audio" || fmt === "twitch-audio" || fmt === "twitter-audio"
+		const format: "video" | "audio" | "photo" | "library_ready" =
+			fmt === "mp3" ||
+			fmt === "wav" ||
+			fmt === "tiktok-audio" ||
+			fmt === "twitch-audio" ||
+			fmt === "twitter-audio" ||
+			fmt === "instagram-audio"
 				? "audio"
 				: fmt === "library-ready"
 					? "library_ready"
-					: "video";
+					: fmt === "instagram-photo"
+						? "photo"
+						: "video";
 
 		trackEvent("download_started", { source, format });
 		const downloadStartTime = Date.now();
@@ -159,6 +178,20 @@ export function Fetch() {
 					info.author,
 					info.thumbnail,
 				);
+			} else if (
+				fmt === "instagram-video" ||
+				fmt === "instagram-audio" ||
+				fmt === "instagram-photo"
+			) {
+				const target = item ?? info.items[0];
+				await downloadInstagram(
+					url,
+					target.index,
+					INSTAGRAM_KIND[fmt],
+					info.title,
+					info.author,
+					target.imageUrl,
+				);
 			} else if (fmt === "twitter-video" || fmt === "twitter-audio") {
 				await downloadTwitter(
 					url,
@@ -209,6 +242,11 @@ export function Fetch() {
 		}
 	};
 
+	// A lone video gets the usual format picker, anything else one button per item
+	const isPost =
+		info?.source === "instagram" &&
+		(info.items.length > 1 || info.items[0]?.kind === "photo");
+
 	return (
 		<div className="flex flex-col gap-6 px-6 py-8">
 			<GetterInput initialUrl={url} />
@@ -218,7 +256,22 @@ export function Fetch() {
 					<p className="text-center font-bold text-white">{fetchError}</p>
 				</div>
 			)}
-			{info && (
+			{info && isPost && (
+				<PostItems
+					info={info}
+					onDownload={(item) =>
+						handleDownload(
+							item.kind === "photo" ? "instagram-photo" : "instagram-video",
+							"",
+							item,
+						)
+					}
+					isDownloading={isDownloading}
+					progress={progress}
+					downloadError={downloadError}
+				/>
+			)}
+			{info && !isPost && (
 				<VideoSelect
 					info={info}
 					onDownload={handleDownload}

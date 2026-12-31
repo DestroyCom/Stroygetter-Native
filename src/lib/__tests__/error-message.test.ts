@@ -74,6 +74,15 @@ describe("getSourceError", () => {
     expect(getErrorReason(code)).toBe(code);
   });
 
+  it.each([
+    ["INSTAGRAM_UNSUPPORTED", "errorInstagramUnsupported"],
+    ["INSTAGRAM_RATE_LIMITED", "errorInstagramRateLimited"],
+    ["INSTAGRAM_LOGIN_REQUIRED", "errorInstagramLoginRequired"],
+  ])("reads %s and reports it under the same code", (code, key) => {
+    expect(getSourceError(code)).toEqual({ key: `videoSelect.${key}`, source: "Instagram" });
+    expect(getErrorReason(code)).toBe(code);
+  });
+
   it("ignores YouTube and unknown failures", () => {
     expect(getSourceError(tauri("ERROR: [youtube] x: HTTP Error 429"))).toBeNull();
     expect(getSourceError(tauri("ERROR: [TikTok] 1: Video not available, status code 0"))).toBeNull();

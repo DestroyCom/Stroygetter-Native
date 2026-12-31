@@ -63,7 +63,7 @@ pub(crate) fn reserve_unique_path(base: &std::path::Path) -> Result<std::path::P
     }
 }
 
-fn sanitize(title: &str) -> String {
+pub(crate) fn sanitize(title: &str) -> String {
     title
         .chars()
         .map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { '_' })
@@ -136,7 +136,7 @@ fn parse_percent(line: &str) -> Option<f64> {
     None
 }
 
-async fn run_with_progress(
+pub(crate) async fn run_with_progress(
     app: &AppHandle,
     sidecar_name: &str,
     args: Vec<String>,
@@ -170,7 +170,7 @@ async fn run_with_progress(
 ///
 /// Without a separate audio stream, yt-dlp first downloads "<name>.mp4" next to its output,
 /// then deletes it. In the download folder, that removed the user's video of the same title.
-async fn extract_in_temp_dir<F, Fut>(out: &std::path::Path, extract: F) -> Result<(), String>
+pub(crate) async fn extract_in_temp_dir<F, Fut>(out: &std::path::Path, extract: F) -> Result<(), String>
 where
     F: FnOnce(String) -> Fut,
     Fut: std::future::Future<Output = Result<(), String>>,
@@ -205,7 +205,7 @@ async fn run_audio_download(
     .await
 }
 
-fn record_from(url: &str, title: &str, author: &str, thumbnail: Option<&str>, fmt: &str, path: &str) -> DownloadRecord {
+pub(crate) fn record_from(url: &str, title: &str, author: &str, thumbnail: Option<&str>, fmt: &str, path: &str) -> DownloadRecord {
     DownloadRecord {
         id: uuid::Uuid::new_v4().to_string(),
         url: url.to_string(),
