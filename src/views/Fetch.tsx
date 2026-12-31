@@ -12,6 +12,7 @@ import {
 	downloadLibraryReady,
 	downloadTiktok,
 	downloadTwitch,
+	downloadTwitter,
 	downloadVideo,
 	fetchVideoInfo,
 	onDownloadProgress,
@@ -93,7 +94,7 @@ export function Fetch() {
 
 		const source = info.source;
 		const format: "video" | "audio" | "library_ready" =
-			fmt === "mp3" || fmt === "wav" || fmt === "tiktok-audio" || fmt === "twitch-audio"
+			fmt === "mp3" || fmt === "wav" || fmt === "tiktok-audio" || fmt === "twitch-audio" || fmt === "twitter-audio"
 				? "audio"
 				: fmt === "library-ready"
 					? "library_ready"
@@ -154,6 +155,14 @@ export function Fetch() {
 				await downloadTwitch(
 					url,
 					"audio",
+					info.title,
+					info.author,
+					info.thumbnail,
+				);
+			} else if (fmt === "twitter-video" || fmt === "twitter-audio") {
+				await downloadTwitter(
+					url,
+					fmt === "twitter-audio" ? "audio" : quality,
 					info.title,
 					info.author,
 					info.thumbnail,

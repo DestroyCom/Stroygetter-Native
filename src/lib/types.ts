@@ -9,8 +9,10 @@ export interface VideoInfo {
   author: string;
   thumbnail?: string;
   duration?: number;
-  source: "youtube" | "tiktok" | "twitch" | "unknown";
+  source: "youtube" | "tiktok" | "twitch" | "twitter" | "unknown";
   formats: FormatEntry[];
+  /** false = silent source (GIFs on X) */
+  hasAudio: boolean;
 }
 
 export interface DownloadRecord {
@@ -33,7 +35,9 @@ export type DownloadFormat =
   | "tiktok-watermark"
   | "tiktok-audio"
   | "twitch-video"
-  | "twitch-audio";
+  | "twitch-audio"
+  | "twitter-video"
+  | "twitter-audio";
 
 export interface DownloadProgress {
   phase: "downloading" | "fetching_cover" | "embedding";

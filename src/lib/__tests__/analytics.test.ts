@@ -122,6 +122,9 @@ it.each([
   ["https://youtu.be/dQw4w9WgXcQ", "youtube"],
   ["https://nottiktok.com/a", "unknown"],
   ["not a url", "unknown"],
+  ["https://x.com/a/status/1", "twitter"],
+  ["https://mobile.twitter.com/a/status/1", "twitter"],
+  ["https://netflix.com/a", "unknown"],
 ])("sourceFromUrl(%s) is %s", (url, source) => {
   expect(sourceFromUrl(url)).toBe(source);
 });
