@@ -28,7 +28,7 @@ export function getErrorMessage(error: unknown, fallback: string, maxLength = 28
 const SOURCE_ERRORS: Array<[RegExp, string]> = [
   [/IP address is blocked|HTTP Error 429|Too Many Requests/i, "videoSelect.errorSourceBlocked"],
   [
-    /do not have permission to view|requiring login|Log in(to| for) |only available for registered users/i,
+    /do not have permission to view|requiring login|Log in(to| for) |only available for registered users|requires authentication|not authorized to view|age-restricted/i,
     "videoSelect.errorMediaPrivate",
   ],
   // "status code 0" means the page could not be read, not that the post is gone
@@ -36,16 +36,31 @@ const SOURCE_ERRORS: Array<[RegExp, string]> = [
     /no longer available|Video not available, status code (?!0\b)\d+|HTTP Error 404/i,
     "videoSelect.errorMediaUnavailable",
   ],
+  // X (Twitter)
+  [/\[twitter\].*(API says|tweet is unavailable|#\d+ is unavailable|suspended)/i, "videoSelect.errorMediaUnavailable"],
+  [/No video could be found|is not a video|No suitable extractor|TWITTER_NO_VIDEO/i, "videoSelect.errorTwitterNoVideo"],
+  [/TWITTER_UNSUPPORTED_URL/, "videoSelect.errorTwitterUnsupportedUrl"],
+];
+
+// The last one covers our own X codes, and "No suitable extractor": yt-dlp is only restricted
+// to one extractor for X posts, where it means that the post just links to another site.
+const SOURCES: Array<[RegExp, string]> = [
+  [/ERROR: \[[\w.:]*tiktok/i, "TikTok"],
+  [/ERROR: \[[\w.:]*twitch/i, "Twitch"],
+  [/ERROR: \[twitter|ERROR: No suitable extractor|^TWITTER_/, "X"],
 ];
 
 /**
- * Translation key for the TikTok / Twitch failures a user can act on, read from yt-dlp's
+ * Translation key for the TikTok / Twitch / X failures a user can act on, read from yt-dlp's
  * ERROR lines. Null for anything else, YouTube included: the raw message is shown.
  */
 export function getSourceError(error: unknown): { key: string; source: string } | null {
   const text = error instanceof Error ? error.message : String(error);
-  const line = text.split("\n").find((l) => /ERROR: \[[\w.:]*(tiktok|twitch)/i.test(l));
-  if (!line) return null;
-  const key = SOURCE_ERRORS.find(([pattern]) => pattern.test(line))?.[1];
-  return key ? { key, source: /tiktok/i.test(line) ? "TikTok" : "Twitch" } : null;
+  for (const line of text.split("\n")) {
+    const source = SOURCES.find(([pattern]) => pattern.test(line))?.[1];
+    if (!source) continue;
+    const key = SOURCE_ERRORS.find(([pattern]) => pattern.test(line))?.[1];
+    return key ? { key, source } : null;
+  }
+  return null;
 }

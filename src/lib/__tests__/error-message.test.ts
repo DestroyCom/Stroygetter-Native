@@ -39,8 +39,18 @@ describe("getSourceError", () => {
     ["ERROR: [TikTok] 1: You do not have permission to view this post. Log into an account", "errorMediaPrivate", "TikTok"],
     ["ERROR: [vm.tiktok] 1: HTTP Error 404: Not Found", "errorMediaUnavailable", "TikTok"],
     ["ERROR: [twitch:clips] Slug: This clip is no longer available", "errorMediaUnavailable", "Twitch"],
+    ["ERROR: [twitter] 1: NSFW tweet requires authentication. Use --cookies", "errorMediaPrivate", "X"],
+    ["ERROR: [twitter] 1: Twitter API says: Age-restricted adult content", "errorMediaPrivate", "X"],
+    ["ERROR: [twitter] 1: Requested tweet is unavailable", "errorMediaUnavailable", "X"],
+    ["ERROR: [twitter] 1: No video could be found in this tweet", "errorTwitterNoVideo", "X"],
+    ["ERROR: No suitable extractor found for URL https://example.com", "errorTwitterNoVideo", "X"],
   ])("%s", (line, key, source) => {
     expect(getSourceError(tauri(line))).toEqual({ key: `videoSelect.${key}`, source });
+  });
+
+  it("reads the codes returned by the Rust side", () => {
+    expect(getSourceError("TWITTER_NO_VIDEO")?.key).toBe("videoSelect.errorTwitterNoVideo");
+    expect(getSourceError("TWITTER_UNSUPPORTED_URL")?.key).toBe("videoSelect.errorTwitterUnsupportedUrl");
   });
 
   it("ignores YouTube and unknown failures", () => {

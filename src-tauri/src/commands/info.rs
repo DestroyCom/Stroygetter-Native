@@ -1,5 +1,6 @@
 use crate::commands::settings::{build_common_args, build_youtube_args, DownloadSettingsState};
 use crate::sidecar;
+use crate::twitter;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -23,11 +24,14 @@ pub struct VideoInfo {
     pub duration: Option<f64>,
     pub source: String,
     pub formats: Vec<FormatEntry>,
+    /// false = silent source (GIFs on X), the frontend hides the audio option
+    #[serde(rename = "hasAudio")]
+    pub has_audio: bool,
 }
 
 const INFO_TTL: Duration = Duration::from_secs(10 * 60);
 
-/// TikTok / Twitch metadata of the last few minutes, so reopening a link does not run
+/// TikTok / Twitch / X metadata of the last few minutes, so reopening a link does not run
 /// yt-dlp again. In memory only: thumbnail URLs expire.
 #[derive(Default)]
 pub struct InfoCache(Mutex<HashMap<String, (Instant, VideoInfo)>>);
@@ -47,14 +51,17 @@ impl InfoCache {
 }
 
 #[derive(Deserialize)]
-struct YtDlpFormat {
-    format_id: Option<String>,
-    height: Option<f64>,
+pub(crate) struct YtDlpFormat {
+    pub(crate) format_id: Option<String>,
+    pub(crate) width: Option<f64>,
+    pub(crate) height: Option<f64>,
     #[serde(default)]
-    fps: Option<f64>,
-    vcodec: Option<String>,
-    acodec: Option<String>,
-    format_note: Option<String>,
+    pub(crate) fps: Option<f64>,
+    pub(crate) tbr: Option<f64>,
+    pub(crate) vcodec: Option<String>,
+    pub(crate) acodec: Option<String>,
+    pub(crate) format_note: Option<String>,
+    pub(crate) url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -74,6 +81,8 @@ fn detect_source(url: &str) -> &'static str {
         "tiktok"
     } else if url.contains("twitch.tv") || url.contains("clips.twitch.tv") {
         "twitch"
+    } else if twitter::is_twitter_url(url) {
+        "twitter"
     } else {
         "unknown"
     }
@@ -162,7 +171,12 @@ pub async fn fetch_video_info(
     url: String,
 ) -> Result<VideoInfo, String> {
     let source = detect_source(&url);
-    let cacheable = matches!(source, "tiktok" | "twitch");
+    let url = if source == "twitter" {
+        twitter::canonical_url(&url).ok_or_else(|| "TWITTER_UNSUPPORTED_URL".to_string())?
+    } else {
+        url
+    };
+    let cacheable = matches!(source, "tiktok" | "twitch" | "twitter");
     if cacheable {
         if let Some(info) = cache.get(&url, Instant::now()) {
             log::info!("fetch_video_info: cache hit url={url}");
@@ -172,6 +186,9 @@ pub async fn fetch_video_info(
 
     let settings = dl_settings.0.lock().map_err(|e| e.to_string())?.clone();
     let mut args = build_common_args(&settings);
+    if source == "twitter" {
+        args.extend(twitter::build_args());
+    }
     if crate::pot::is_youtube_url(&url) {
         args.extend(build_youtube_args());
         if let Some(token) = crate::pot::get_po_token(&app, &url).await {
@@ -205,8 +222,18 @@ pub async fn fetch_video_info(
             log::info!("fetch_video_info: {} twitch formats resolved", f.len());
             f
         }
+        "twitter" => {
+            let f = info.formats.as_deref().map(twitter::parse_formats).unwrap_or_default();
+            log::info!("fetch_video_info: {} twitter formats resolved", f.len());
+            if f.is_empty() {
+                return Err("TWITTER_NO_VIDEO".to_string());
+            }
+            f
+        }
         _ => vec![],
     };
+    let has_audio =
+        source != "twitter" || !info.formats.as_deref().is_some_and(twitter::is_gif);
 
     let video = VideoInfo {
         title: info.title.unwrap_or_else(|| "Unknown".to_string()),
@@ -218,6 +245,7 @@ pub async fn fetch_video_info(
         duration: info.duration,
         source: source.to_string(),
         formats,
+        has_audio,
     };
     if cacheable {
         cache.insert(&url, &video, Instant::now());
@@ -244,6 +272,13 @@ mod tests {
         assert_eq!(detect_source("https://clips.twitch.tv/abc"), "twitch");
     }
 
+    #[test]
+    fn detect_source_twitter() {
+        assert_eq!(detect_source("https://x.com/user/status/123"), "twitter");
+        assert_eq!(detect_source("https://twitter.com/user/status/123"), "twitter");
+        assert_eq!(detect_source("https://netflix.com/user/status/123"), "unknown");
+    }
+
     fn fmt(id: &str, h: Option<f64>, vcodec: &str, acodec: Option<&str>) -> YtDlpFormat {
         YtDlpFormat {
             format_id: Some(id.to_string()),
@@ -252,6 +287,9 @@ mod tests {
             vcodec: Some(vcodec.to_string()),
             acodec: acodec.map(|s| s.to_string()),
             format_note: None,
+            width: None,
+            tbr: None,
+            url: None,
         }
     }
 
@@ -332,6 +370,7 @@ mod tests {
             duration: None,
             source: "twitch".to_string(),
             formats: vec![],
+            has_audio: true,
         };
         let cache = InfoCache::default();
         let start = Instant::now();

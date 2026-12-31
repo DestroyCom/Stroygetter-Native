@@ -8,7 +8,7 @@
 ## Qu'est-ce que ce projet ?
 
 `stroygetter-native` est une application desktop/mobile **Tauri v2** basée sur StroyGetter, le
-downloader web (YouTube + TikTok + Twitch) disponible sur [stroygetter.fr](https://stroygetter.fr). Page de téléchargement de l'app : [stroygetter.fr/app](https://stroygetter.fr/app).
+downloader web (YouTube + TikTok + Twitch + X) disponible sur [stroygetter.fr](https://stroygetter.fr). Page de téléchargement de l'app : [stroygetter.fr/app](https://stroygetter.fr/app).
 
 L'objectif : permettre aux utilisateurs de télécharger des vidéos **sans dépendre du serveur**,
 via un installeur natif Windows / macOS / Linux.
@@ -37,6 +37,7 @@ via un installeur natif Windows / macOS / Linux.
 - YouTube : vidéo (multi-qualité) + audio seul
 - TikTok : vidéo (avec et sans watermark) + audio
 - **Twitch : clips uniquement** (VODs désactivés) — inclus contrairement à la spec initiale
+- **X (Twitter)**: videos and GIFs of public posts, MP4 or MP3 (added after MVP 1)
 - Cache local SQLite (éviter de re-télécharger)
 - Plateformes : Windows, macOS (Apple Silicon), Linux
 
@@ -73,7 +74,7 @@ src-tauri/
     sidecar.rs     runner sidecar async
     commands/
       info.rs      fetch_video_info (yt-dlp --dump-json)
-      download.rs  download_video, download_audio, download_tiktok, download_twitch
+      download.rs  download_video, download_audio, download_tiktok, download_twitch, download_twitter
       library_ready.rs  download_library_ready (pipeline yt-dlp → ffmpeg)
     lib.rs         builder Tauri, tous les commands enregistrés
     main.rs        point d'entrée
@@ -97,6 +98,7 @@ Frontend (React/Vite)
   └─ invoke("download_audio", { url, title, author, thumbnail, format })   ← format: "mp3" (défaut) | "wav" (PCM 16-bit · 44.1 kHz)
   └─ invoke("download_tiktok", { url, itag, title })
   └─ invoke("download_twitch", { url, title })
+  └─ invoke("download_twitter", { url, formatId, title, author, thumbnail })   ← formatId "audio" = MP3
        └─ src-tauri/src/commands/download.rs
 
   └─ invoke("download_library_ready", { url, title })
@@ -134,13 +136,19 @@ TikTok   : https://www.tiktok.com/@user/(video|photo)/ID
            https://vm.tiktok.com/XXXX/
            https://www.tiktok.com/t/XXXX/
 Twitch   : https://www.twitch.tv/videos/ID  (clips, pas VODs)
+X        : https://x.com/user/status/ID[/video/N] (also twitter.com, mobile hosts, /i/status/)
 ```
 
-Fonction `detectSource(url)` → retourne `"youtube" | "tiktok" | "twitch" | null`.
+Fonction `detectSource(url)` → retourne `"youtube" | "tiktok" | "twitch" | "twitter" | null`.
+
+X (Twitter) lives in `src-tauri/src/twitter.rs`: canonical URL, format list and yt-dlp args.
+Always call yt-dlp with `twitter::build_args()`: `--use-extractors twitter` stops it from following links
+found in a post. X hides protected and age-restricted posts from logged-out users; the browser cookies
+setting is what gives access to them.
 
 ### 2. Métadonnées
 
-**yt-dlp --dump-json** est utilisé pour YouTube, TikTok et Twitch.
+**yt-dlp --dump-json** est utilisé pour YouTube, TikTok, Twitch et X.
 
 Commande spawned :
 
@@ -172,9 +180,9 @@ Formats fixes (pas de sélection dynamique) :
 // itag 303 = audio MP3
 ```
 
-### 4 bis. TikTok / Twitch: cache and errors
+### 4 bis. TikTok / Twitch / X: cache and errors
 
-- `InfoCache` (`info.rs`): TikTok / Twitch metadata kept 10 min in memory, so reopening a link does not run yt-dlp again.
+- `InfoCache` (`info.rs`): TikTok / Twitch / X metadata kept 10 min in memory, so reopening a link does not run yt-dlp again.
 - Twitch formats: best landscape format first (the UI selects the first entry), portrait versions last.
 - `getSourceError` (`src/lib/error-message.ts`): translates the yt-dlp errors a user can act on (private post, deleted post, blocked IP). Same patterns as `lib/media-errors.ts` in the web repo.
 
@@ -202,7 +210,7 @@ export interface VideoInfo {
   duration: number;
   thumbnail: string;
   formats: DownloadFormat[];
-  source: "youtube" | "tiktok" | "twitch";
+  source: "youtube" | "tiktok" | "twitch" | "twitter";
 }
 
 export interface DownloadFormat {

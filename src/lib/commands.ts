@@ -61,6 +61,14 @@ export const downloadTwitch = (
     throw e;
   });
 
+export const downloadTwitter = (
+  url: string, formatId: string, title: string, author: string, thumbnail?: string
+): Promise<string> =>
+  invoke<string>("download_twitter", { url, formatId, title, author, thumbnail }).catch((e) => {
+    captureIfEnabled(e, { command: "download_twitter" });
+    throw e;
+  });
+
 export const downloadLibraryReady = (params: {
   url: string;
   title: string;
