@@ -30,14 +30,16 @@ export function getErrorMessage(error: unknown, fallback: string, maxLength = 28
 }
 
 const SOURCE_ERRORS: Array<[RegExp, string]> = [
-  [/IP address is blocked|HTTP Error 429|Too Many Requests/i, "videoSelect.errorSourceBlocked"],
+  // yt-dlp words TikTok's status 10204 this way, but TikTok also sends it for deleted posts
+  [/IP address is blocked/i, "videoSelect.errorMediaMissingOrBlocked"],
+  [/HTTP Error 429|Too Many Requests/i, "videoSelect.errorSourceBlocked"],
   [
     /do not have permission to view|requiring login|Log in(to| for) |logged into an account|does not have access to this subscriber-only|only available for registered users|requires authentication|not authorized to view|age-restricted/i,
     "videoSelect.errorMediaPrivate",
   ],
   // "status code 0" means the page could not be read, not that the post is gone
   [
-    /no longer available|Video \S+ does not exist|Video not available, status code (?!0\b)\d+|HTTP Error 404/i,
+    /no longer available|Unsupported URL|Video \S+ does not exist|Video not available, status code (?!0\b)\d+|HTTP Error 404/i,
     "videoSelect.errorMediaUnavailable",
   ],
   // X (Twitter)
@@ -50,6 +52,8 @@ const SOURCE_ERRORS: Array<[RegExp, string]> = [
 // to one extractor for X posts, where it means that the post just links to another site.
 const SOURCES: Array<[RegExp, string]> = [
   [/ERROR: \[[\w.:]*tiktok/i, "TikTok"],
+  // TikTok sends dead share links to its home page, which yt-dlp can't download
+  [/ERROR: Unsupported URL: https:\/\/www\.tiktok\.com\/(\?|\s*$)/, "TikTok"],
   [/ERROR: \[[\w.:]*twitch/i, "Twitch"],
   [/ERROR: \[twitter|ERROR: No suitable extractor|^TWITTER_/, "X"],
 ];
