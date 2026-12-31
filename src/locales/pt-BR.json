@@ -197,6 +197,7 @@
     "errorDownload": "Ocorreu um erro durante o download. Por favor, tente novamente.",
     "errorMediaPrivate": "Esta publicação ({{source}}) é privada ou exige login. Se a sua conta tem acesso, ative os cookies do navegador nas configurações.",
     "errorMediaUnavailable": "Esta publicação ({{source}}) não está mais disponível.",
+    "errorMediaMissingOrBlocked": "Não foi possível acessar esta publicação ({{source}}): ela foi excluída ou sua conexão está sendo recusada.",
     "errorSourceBlocked": "Sua conexão está sendo recusada no momento ({{source}}). Tente novamente mais tarde.",
     "errorFetch": "Ocorreu um erro ao obter informações do vídeo.",
     "errorAgeRestricted": "O StroyGetter ainda não suporta vídeos privados ou com restrição de idade.",

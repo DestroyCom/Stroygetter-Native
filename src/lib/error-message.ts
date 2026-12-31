@@ -30,14 +30,16 @@ export function getErrorMessage(error: unknown, fallback: string, maxLength = 28
 }
 
 const SOURCE_ERRORS: Array<[RegExp, string]> = [
-  [/IP address is blocked|HTTP Error 429|Too Many Requests/i, "videoSelect.errorSourceBlocked"],
+  // yt-dlp words TikTok's status 10204 this way, but TikTok also sends it for deleted posts
+  [/IP address is blocked/i, "videoSelect.errorMediaMissingOrBlocked"],
+  [/HTTP Error 429|Too Many Requests/i, "videoSelect.errorSourceBlocked"],
   [
     /do not have permission to view|requiring login|Log in(to| for) |logged into an account|does not have access to this subscriber-only|only available for registered users/i,
     "videoSelect.errorMediaPrivate",
   ],
   // "status code 0" means the page could not be read, not that the post is gone
   [
-    /no longer available|Video \S+ does not exist|Video not available, status code (?!0\b)\d+|HTTP Error 404/i,
+    /no longer available|Unsupported URL|Video \S+ does not exist|Video not available, status code (?!0\b)\d+|HTTP Error 404/i,
     "videoSelect.errorMediaUnavailable",
   ],
 ];
@@ -48,7 +50,14 @@ const SOURCE_ERRORS: Array<[RegExp, string]> = [
  */
 export function getSourceError(error: unknown): { key: string; source: string } | null {
   const text = error instanceof Error ? error.message : String(error);
-  const line = text.split("\n").find((l) => /ERROR: \[[\w.:]*(tiktok|twitch)/i.test(l));
+  const line = text
+    .split("\n")
+    .find(
+      (l) =>
+        /ERROR: \[[\w.:]*(tiktok|twitch)/i.test(l) ||
+        // TikTok sends dead share links to its home page, which yt-dlp can't download
+        /ERROR: Unsupported URL: https:\/\/www\.tiktok\.com\/(\?|\s*$)/.test(l),
+    );
   if (!line) return null;
   const key = SOURCE_ERRORS.find(([pattern]) => pattern.test(line))?.[1];
   return key ? { key, source: /tiktok/i.test(line) ? "TikTok" : "Twitch" } : null;

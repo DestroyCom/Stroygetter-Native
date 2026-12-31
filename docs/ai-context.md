@@ -289,7 +289,7 @@ make lint      # tsc --noEmit
 
 Events trackés : `app_started`, navigation (`page_view`), `download_started/completed/failed`, `error_displayed`, `metadata_opened_from`, `metadata_saved`, `itunes_cover_searched/selected`, `language_changed`, `analytics_toggled`, `error_reporting_toggled`, `cookies_toggled`.
 
-`download_failed.reason` and `error_displayed.message` are the website's codes (`MEDIA_PRIVATE`, `MEDIA_UNAVAILABLE`, `SOURCE_BLOCKED`) or `UNKNOWN`, built by `getErrorReason()`. Never send a raw error or a URL. A new source goes in `sourceFromUrl()` (`analytics.ts`) and `getSourceError()` (`error-message.ts`).
+`download_failed.reason` and `error_displayed.message` are the website's codes (`MEDIA_PRIVATE`, `MEDIA_UNAVAILABLE`, `MEDIA_MISSING_OR_BLOCKED`, `SOURCE_BLOCKED`) or `UNKNOWN`, built by `getErrorReason()`. Never send a raw error or a URL. A new source goes in `sourceFromUrl()` (`analytics.ts`) and `getSourceError()` (`error-message.ts`).
 
 Config : `VITE_UMAMI_WEBSITE_ID` (Vite env var). Désactivable via toggle Settings → `analyticsEnabled` dans localStorage.
 

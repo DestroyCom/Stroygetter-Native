@@ -40,7 +40,9 @@ describe("getSourceError", () => {
   const tauri = (line: string) => `process exited with error: WARNING: noise\n${line}\n`;
 
   it.each([
-    ["ERROR: [TikTok] 1: Your IP address is blocked from accessing this post", "errorSourceBlocked", "TikTok"],
+    ["ERROR: [TikTok] 1: Your IP address is blocked from accessing this post", "errorMediaMissingOrBlocked", "TikTok"],
+    ["ERROR: [TikTok] 1: HTTP Error 429: Too Many Requests", "errorSourceBlocked", "TikTok"],
+    ["ERROR: Unsupported URL: https://www.tiktok.com/?_r=1", "errorMediaUnavailable", "TikTok"],
     ["ERROR: [TikTok] 1: You do not have permission to view this post. Log into an account", "errorMediaPrivate", "TikTok"],
     ["ERROR: [vm.tiktok] 1: HTTP Error 404: Not Found", "errorMediaUnavailable", "TikTok"],
     ["ERROR: [twitch:clips] Slug: This clip is no longer available", "errorMediaUnavailable", "Twitch"],
