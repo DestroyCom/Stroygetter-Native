@@ -165,6 +165,45 @@ async fn run_with_progress(
     sidecar::run_sidecar(app, sidecar_name, &args_ref, Some(tx)).await
 }
 
+/// Runs an audio extraction in its own temporary folder, then copies the result to `out`.
+///
+/// Without a separate audio stream, yt-dlp first downloads "<name>.mp4" next to its output,
+/// then deletes it. In the download folder, that removed the user's video of the same title.
+async fn extract_in_temp_dir<F, Fut>(out: &std::path::Path, extract: F) -> Result<(), String>
+where
+    F: FnOnce(String) -> Fut,
+    Fut: std::future::Future<Output = Result<(), String>>,
+{
+    let tmp_dir = std::env::temp_dir().join(format!("stroygetter_{}", Uuid::new_v4().simple()));
+    std::fs::create_dir_all(&tmp_dir).map_err(|e| e.to_string())?;
+    let mut tmp_out = tmp_dir.join("audio");
+    if let Some(ext) = out.extension() {
+        tmp_out.set_extension(ext);
+    }
+
+    let mut result = extract(tmp_out.to_string_lossy().to_string()).await;
+    if result.is_ok() {
+        // Not a rename: the download folder can be on another disk
+        result = tokio::fs::copy(&tmp_out, out).await.map(|_| ()).map_err(|e| e.to_string());
+    }
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+    result
+}
+
+async fn run_audio_download(
+    app: &AppHandle,
+    mut args: Vec<String>,
+    url: &str,
+    out: &std::path::Path,
+    settings: &crate::commands::settings::DownloadSettings,
+) -> Result<(), String> {
+    extract_in_temp_dir(out, |tmp_out| async move {
+        args.extend(["-o".to_string(), tmp_out, url.to_string()]);
+        run_with_progress(app, "yt-dlp", args, "downloading", settings).await.map(|_| ())
+    })
+    .await
+}
+
 fn record_from(url: &str, title: &str, author: &str, thumbnail: Option<&str>, fmt: &str, path: &str) -> DownloadRecord {
     DownloadRecord {
         id: uuid::Uuid::new_v4().to_string(),
@@ -284,9 +323,6 @@ pub async fn download_audio(
 
     let mut args = build_youtube_args();
     args.extend([
-        // out already exists as an empty reservation placeholder — without this,
-        // yt-dlp treats it as "already downloaded" and skips the real download.
-        "--force-overwrites".to_string(),
         "-x".to_string(),
         "--audio-format".to_string(), ext.to_string(),
     ]);
@@ -308,10 +344,9 @@ pub async fn download_audio(
         args.push("--ffmpeg-location".to_string());
         args.push(ffmpeg);
     }
-    args.extend(["-o".to_string(), out_str.clone(), url.clone()]);
 
     log::info!("download_audio: start url={url} title={title:?} format={ext}");
-    let result = run_with_progress(&app, "yt-dlp", args, "downloading", &settings).await;
+    let result = run_audio_download(&app, args, &url, &out, &settings).await;
     if let Err(ref e) = result {
         let _ = std::fs::remove_file(&out);
         log::error!("download_audio: failed — {e}");
@@ -372,10 +407,13 @@ pub async fn download_tiktok(
         args.extend(["-f".to_string(), "best[vcodec^=h264][format_id!=download]".to_string()]);
     }
 
-    args.extend(["-o".to_string(), out_str.clone(), url.clone()]);
-
     log::info!("download_tiktok: start url={url} audio_only={audio_only} watermark={watermark}");
-    let result = run_with_progress(&app, "yt-dlp", args, "downloading", &settings).await;
+    let result = if audio_only {
+        run_audio_download(&app, args, &url, &out, &settings).await
+    } else {
+        args.extend(["-o".to_string(), out_str.clone(), url.clone()]);
+        run_with_progress(&app, "yt-dlp", args, "downloading", &settings).await.map(|_| ())
+    };
     if let Err(ref e) = result {
         let _ = std::fs::remove_file(&out);
         log::error!("download_tiktok: failed — {e}");
@@ -423,10 +461,13 @@ pub async fn download_twitch(
     } else {
         args.extend(["-f".to_string(), format_id.clone()]);
     }
-    args.extend(["-o".to_string(), out_str.clone(), url.clone()]);
-
     log::info!("download_twitch: start url={url} format_id={format_id}");
-    let result = run_with_progress(&app, "yt-dlp", args, "downloading", &settings).await;
+    let result = if is_audio {
+        run_audio_download(&app, args, &url, &out, &settings).await
+    } else {
+        args.extend(["-o".to_string(), out_str.clone(), url.clone()]);
+        run_with_progress(&app, "yt-dlp", args, "downloading", &settings).await.map(|_| ())
+    };
     if let Err(ref e) = result {
         let _ = std::fs::remove_file(&out);
         log::error!("download_twitch: failed — {e}");
@@ -494,6 +535,29 @@ mod tests {
         let a = format!("{}", Uuid::new_v4().simple());
         let b = format!("{}", Uuid::new_v4().simple());
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn audio_extraction_keeps_the_video_of_the_same_title() {
+        let dir = std::env::temp_dir().join(format!("stroygetter-test-{}", Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("clip.mp4");
+        std::fs::write(&video, "video").unwrap();
+        let out = reserve_unique_path(&dir.join("clip.mp3")).unwrap();
+
+        // What yt-dlp does: download <name>.mp4, extract the audio, delete the .mp4
+        let result = tauri::async_runtime::block_on(extract_in_temp_dir(&out, |tmp_out| async move {
+            let source = std::path::Path::new(&tmp_out).with_extension("mp4");
+            std::fs::write(&source, "source").unwrap();
+            std::fs::write(&tmp_out, "audio").unwrap();
+            std::fs::remove_file(&source).unwrap();
+            Ok(())
+        }));
+
+        assert_eq!(result, Ok(()));
+        assert_eq!(std::fs::read_to_string(&out).unwrap(), "audio");
+        assert_eq!(std::fs::read_to_string(&video).unwrap(), "video");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
