@@ -69,7 +69,10 @@ const cacheDir = path.join(envsRoot, ".cache");
 function getEnv(target) {
   if (!target || !/^\w[\w./-]*$/.test(target)) fail(USAGE);
   const isPr = /^\d+$/.test(target);
-  const name = isPr ? `pr-${target}` : target.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  // The hash tells apart branches with the same slug (feat/a, feat-a)
+  const slug = target.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const hash = crypto.createHash("sha256").update(target).digest("hex").slice(0, 6);
+  const name = isPr ? `pr-${target}` : `branch-${slug}-${hash}`;
   return { name, dir: path.join(envsRoot, name), ref: isPr ? `pull/${target}/head` : target };
 }
 
@@ -140,10 +143,16 @@ async function up(env) {
   const config = { productName: "StroyGetter Test", identifier: IDENTIFIER };
   fs.writeFileSync(path.join(env.dir, CONFIG_FILE), JSON.stringify(config));
   console.log(`\nStarting ${env.name} (${sha.slice(0, 7)}). Close the app to stop.`);
-  run("npx", ["tauri", "dev", "--config", path.join(env.dir, CONFIG_FILE)], {
+  run("npx", ["tauri", "dev", "--config", CONFIG_FILE], {
     cwd: env.dir,
-    // Shared by all environments: only the first build compiles every dependency
-    env: { CARGO_TARGET_DIR: path.join(cacheDir, "target") },
+    // Rust cache shared by all environments: only the first build compiles every dependency.
+    // Empty DSNs and Umami ID, even if the developer exports them: tests must send nothing
+    env: {
+      CARGO_TARGET_DIR: path.join(cacheDir, "target"),
+      GLITCHTIP_DSN: "",
+      VITE_GLITCHTIP_DSN: "",
+      VITE_UMAMI_WEBSITE_ID: "",
+    },
   });
 }
 
@@ -172,7 +181,7 @@ function report(env) {
     .slice(-40)
     .map((line) => line.slice(0, 1000));
   const now = new Date();
-  const stamp = now.toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  const stamp = now.toISOString().slice(0, 19).replace(/[:T]/g, "-");
   const file = path.join(envsRoot, "reports", `native-${env.name}-${stamp}.md`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(
@@ -196,6 +205,7 @@ The log is shared by all test environments: check the times.
 ${log === null ? "No log file found" : problems.join("\n") || "None"}
 \`\`\`\`
 `,
+    { flag: "wx" }, // never replace a report already filled in
   );
   console.log(file);
 }
