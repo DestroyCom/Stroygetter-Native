@@ -4,15 +4,25 @@ export interface FormatEntry {
   qualityLabel?: string;
 }
 
+/** Song details published by the source itself. */
+export interface SongInfo {
+  artist?: string;
+  year?: string;
+  coverUrl?: string;
+  coverUrlFallback?: string;
+}
+
 export interface VideoInfo {
   title: string;
   author: string;
   thumbnail?: string;
   duration?: number;
-  source: "youtube" | "tiktok" | "twitch" | "twitter" | "unknown";
+  source: "youtube" | "tiktok" | "twitch" | "twitter" | "soundcloud" | "unknown";
   formats: FormatEntry[];
   /** false = silent source (GIFs on X) */
   hasAudio: boolean;
+  /** SoundCloud only */
+  song?: SongInfo;
 }
 
 export interface DownloadRecord {

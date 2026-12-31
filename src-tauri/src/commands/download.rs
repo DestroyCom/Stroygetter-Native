@@ -1,4 +1,4 @@
-use crate::commands::settings::{build_common_args, build_youtube_args, DownloadSettingsState};
+use crate::commands::settings::{build_audio_source_args, build_common_args, build_youtube_args, DownloadSettingsState};
 use crate::db::{self, DbConn, DownloadRecord};
 use crate::sidecar;
 use crate::twitter;
@@ -322,7 +322,7 @@ pub async fn download_audio(
     let out = reserve_unique_path(&effective_dir(settings.download_dir.as_deref()).join(format!("{}.{}", safe, ext)))?;
     let out_str = out.to_string_lossy().to_string();
 
-    let mut args = build_youtube_args();
+    let mut args = build_audio_source_args(&url);
     args.extend([
         "-x".to_string(),
         "--audio-format".to_string(), ext.to_string(),

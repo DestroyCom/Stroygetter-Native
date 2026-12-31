@@ -42,7 +42,17 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
     { id: "twitter-audio", label: t("videoSelect.formatTwitterAudio"), sub: t("videoSelect.formatTwitterAudioSub"), Icon: Music },
   ];
 
-  const TABS = info.source === "tiktok" ? TIKTOK_TABS : info.source === "twitch" ? TWITCH_TABS : info.source === "twitter" ? TWITTER_TABS.filter((tab) => tab.id !== "twitter-audio" || info.hasAudio) : YOUTUBE_TABS;
+  // SoundCloud is audio only: same outputs as YouTube, minus the video
+  const SOUNDCLOUD_TABS = YOUTUBE_TABS.filter((tab) => tab.id !== "mp4");
+
+  const TABS = {
+    youtube: YOUTUBE_TABS,
+    tiktok: TIKTOK_TABS,
+    twitch: TWITCH_TABS,
+    soundcloud: SOUNDCLOUD_TABS,
+    twitter: TWITTER_TABS.filter((tab) => tab.id !== "twitter-audio" || info.hasAudio),
+    unknown: YOUTUBE_TABS,
+  }[info.source];
   const defaultFmt: DownloadFormat = info.source === "tiktok" ? "tiktok-no-watermark" : info.source === "twitch" ? "twitch-video" : info.source === "twitter" ? "twitter-video" : "library-ready";
 
   const [fmt, setFmt] = useState<DownloadFormat>(defaultFmt);
@@ -148,8 +158,8 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
             <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-stroy-700 p-4 sm:grid sm:grid-cols-[56px_1fr_auto] sm:items-center sm:gap-4">
               <div className="hidden size-14 items-center justify-center rounded-lg border border-white/10 bg-stroy-900 text-2xl text-white/40 sm:flex">♪</div>
               <div>
-                <p className="mb-1 text-sm font-bold">{t("videoSelect.libraryReadyCalloutTitle")}</p>
-                <p className="text-xs leading-snug text-white/70">{t("videoSelect.libraryReadyCalloutDesc")}</p>
+                <p className="mb-1 text-sm font-bold">{t(info.source === "soundcloud" ? "videoSelect.soundcloudLibraryReadyTitle" : "videoSelect.libraryReadyCalloutTitle")}</p>
+                <p className="text-xs leading-snug text-white/70">{t(info.source === "soundcloud" ? "videoSelect.soundcloudLibraryReadyDesc" : "videoSelect.libraryReadyCalloutDesc")}</p>
               </div>
               <div className="flex flex-row gap-3 font-mono text-[10px] text-white/55 sm:flex-col sm:gap-1 sm:whitespace-nowrap">
                 <span className="before:mr-1 before:text-stroy-200 before:content-['✓']">{t("videoSelect.libraryReadyCoverArt")}</span>

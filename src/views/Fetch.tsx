@@ -17,7 +17,7 @@ import {
 	fetchVideoInfo,
 	onDownloadProgress,
 } from "@/lib/commands";
-import { resolveLibraryReadyMetadata } from "@/lib/metadata";
+import { resolveLibraryReadyMetadata, resolveSoundcloudMetadata } from "@/lib/metadata";
 import { getErrorMessage, getErrorReason, getSourceError } from "@/lib/error-message";
 import type { DownloadFormat, VideoInfo } from "@/lib/types";
 
@@ -172,7 +172,10 @@ export function Fetch() {
 					url.match(/[?&]v=([^&]+)/)?.[1] ??
 					url.match(/youtu\.be\/([A-Za-z0-9_-]{11})/)?.[1] ??
 					"";
-				const meta = await resolveLibraryReadyMetadata(info.title, videoId);
+				const meta =
+					source === "soundcloud"
+						? await resolveSoundcloudMetadata(info)
+						: await resolveLibraryReadyMetadata(info.title, videoId);
 				await downloadLibraryReady({
 					url,
 					title: meta.title,

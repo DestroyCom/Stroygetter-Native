@@ -1,5 +1,6 @@
 use crate::commands::settings::{build_common_args, build_youtube_args, DownloadSettingsState};
 use crate::sidecar;
+use crate::soundcloud;
 use crate::twitter;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -24,15 +25,28 @@ pub struct VideoInfo {
     pub duration: Option<f64>,
     pub source: String,
     pub formats: Vec<FormatEntry>,
+    /// Song details published by the source itself (SoundCloud only)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub song: Option<SongInfo>,
     /// false = silent source (GIFs on X), the frontend hides the audio option
     #[serde(rename = "hasAudio")]
     pub has_audio: bool,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SongInfo {
+    /// Set by the artist or label. Often missing, unlike the uploader.
+    pub artist: Option<String>,
+    pub year: Option<String>,
+    pub cover_url: Option<String>,
+    pub cover_url_fallback: Option<String>,
+}
+
 const INFO_TTL: Duration = Duration::from_secs(10 * 60);
 
-/// TikTok / Twitch / X metadata of the last few minutes, so reopening a link does not run
-/// yt-dlp again. In memory only: thumbnail URLs expire.
+/// TikTok / Twitch / X / SoundCloud metadata of the last few minutes, so reopening a link does
+/// not run yt-dlp again. In memory only: thumbnail URLs expire.
 #[derive(Default)]
 pub struct InfoCache(Mutex<HashMap<String, (Instant, VideoInfo)>>);
 
@@ -65,7 +79,19 @@ pub(crate) struct YtDlpFormat {
 }
 
 #[derive(Deserialize)]
+struct YtDlpThumbnail {
+    id: Option<String>,
+    url: String,
+}
+
+#[derive(Deserialize)]
 struct YtDlpInfo {
+    #[serde(rename = "_type")]
+    kind: Option<String>,
+    artists: Option<Vec<String>>,
+    release_date: Option<String>,
+    upload_date: Option<String>,
+    thumbnails: Option<Vec<YtDlpThumbnail>>,
     title: Option<String>,
     uploader: Option<String>,
     channel: Option<String>,
@@ -84,6 +110,8 @@ fn detect_source(url: &str) -> &'static str {
         "twitch"
     } else if twitter::is_twitter_url(url) {
         "twitter"
+    } else if soundcloud::is_soundcloud_url(url) {
+        "soundcloud"
     } else {
         "unknown"
     }
@@ -164,6 +192,32 @@ fn parse_twitch_formats(formats: &[YtDlpFormat]) -> Vec<FormatEntry> {
         .collect()
 }
 
+/// Checks that the result is one downloadable track, and extracts its song details.
+fn parse_soundcloud(info: &YtDlpInfo) -> Result<SongInfo, String> {
+    // A short link can lead to a playlist or a profile
+    if info.kind.as_deref() == Some("playlist") {
+        return Err(soundcloud::ERR_NOT_TRACK.to_string());
+    }
+    let has_full_audio = info.formats.as_deref().unwrap_or_default().iter().any(|f| {
+        f.format_id.as_deref().map(|id| !id.contains("preview")).unwrap_or(false)
+    });
+    if !has_full_audio {
+        return Err(soundcloud::ERR_PROTECTED.to_string());
+    }
+    let cover = |id: &str| {
+        info.thumbnails.as_deref().unwrap_or_default().iter()
+            .find(|t| t.id.as_deref() == Some(id))
+            .map(|t| t.url.clone())
+    };
+    Ok(SongInfo {
+        artist: info.artists.as_ref().and_then(|a| a.first().cloned()),
+        year: info.release_date.as_ref().or(info.upload_date.as_ref())
+            .and_then(|d| d.get(..4).map(String::from)),
+        cover_url: cover("original").or_else(|| info.thumbnail.clone()),
+        cover_url_fallback: cover("t500x500"),
+    })
+}
+
 #[tauri::command]
 pub async fn fetch_video_info(
     app: AppHandle,
@@ -172,12 +226,15 @@ pub async fn fetch_video_info(
     url: String,
 ) -> Result<VideoInfo, String> {
     let source = detect_source(&url);
+    let is_soundcloud = source == "soundcloud";
     let url = if source == "twitter" {
         twitter::canonical_url(&url).ok_or_else(|| "TWITTER_UNSUPPORTED_URL".to_string())?
+    } else if is_soundcloud {
+        soundcloud::normalize_track_url(&url).ok_or(soundcloud::ERR_NOT_TRACK)?
     } else {
         url
     };
-    let cacheable = matches!(source, "tiktok" | "twitch" | "twitter");
+    let cacheable = matches!(source, "tiktok" | "twitch" | "twitter" | "soundcloud");
     if cacheable {
         if let Some(info) = cache.get(&url, Instant::now()) {
             log::info!("fetch_video_info: cache hit url={url}");
@@ -196,13 +253,16 @@ pub async fn fetch_video_info(
             args.extend(crate::pot::build_pot_args(&token));
         }
     }
-    args.extend([
-        "--dump-json".to_string(),
-        "--no-playlist".to_string(),
-        url.clone(),
-    ]);
+    if is_soundcloud {
+        // Not --dump-json: a playlist behind a short link would print one object per track
+        args.extend(["--dump-single-json".to_string(), "--flat-playlist".to_string()]);
+    } else {
+        args.push("--dump-json".to_string());
+    }
+    args.extend(["--no-playlist".to_string(), url.clone()]);
     let args_ref: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
-    let output = sidecar::run_sidecar(&app, "yt-dlp", &args_ref, None).await?;
+    let output = sidecar::run_sidecar(&app, "yt-dlp", &args_ref, None).await
+        .map_err(|e| if is_soundcloud { soundcloud::map_error(e) } else { e })?;
 
     let info: YtDlpInfo = serde_json::from_str(output.stdout.trim())
         .map_err(|e| {
@@ -236,6 +296,10 @@ pub async fn fetch_video_info(
     let has_audio =
         source != "twitter" || !info.formats.as_deref().is_some_and(twitter::is_gif);
 
+    let song = if is_soundcloud { Some(parse_soundcloud(&info)?) } else { None };
+    // The original artwork can weigh several MB: show the 500x500 one
+    let thumbnail = song.as_ref().and_then(|s| s.cover_url_fallback.clone()).or(info.thumbnail);
+
     let mut title = info.title.unwrap_or_else(|| "Unknown".to_string());
     if source == "twitter" && (info.playlist_index.is_some() || url.contains("/video/")) {
         title = twitter::strip_video_number(&title).to_string();
@@ -247,11 +311,12 @@ pub async fn fetch_video_info(
             .channel
             .or(info.uploader)
             .unwrap_or_else(|| "Unknown".to_string()),
-        thumbnail: info.thumbnail,
+        thumbnail,
         duration: info.duration.map(f64::round),
         source: source.to_string(),
         formats,
         has_audio,
+        song,
     };
     if cacheable {
         cache.insert(&url, &video, Instant::now());
@@ -276,6 +341,41 @@ mod tests {
     #[test]
     fn detect_source_twitch() {
         assert_eq!(detect_source("https://clips.twitch.tv/abc"), "twitch");
+    }
+
+    #[test]
+    fn detect_source_soundcloud() {
+        assert_eq!(detect_source("https://soundcloud.com/a/b"), "soundcloud");
+        assert_eq!(detect_source("https://on.soundcloud.com/abc"), "soundcloud");
+    }
+
+    fn soundcloud_info(json: &str) -> YtDlpInfo {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn parse_soundcloud_reads_song_details() {
+        let info = soundcloud_info(r#"{
+            "_type": "video", "artists": ["80M"], "upload_date": "20250117", "release_date": "20241231",
+            "thumbnail": "https://i1.sndcdn.com/x-original.png",
+            "thumbnails": [{"id": "t500x500", "url": "https://i1.sndcdn.com/x-t500x500.jpg"},
+                           {"id": "original", "url": "https://i1.sndcdn.com/x-original.png"}],
+            "formats": [{"format_id": "http_mp3_preview"}, {"format_id": "hls_aac_160k"}]
+        }"#);
+        assert_eq!(parse_soundcloud(&info), Ok(SongInfo {
+            artist: Some("80M".into()),
+            year: Some("2024".into()),
+            cover_url: Some("https://i1.sndcdn.com/x-original.png".into()),
+            cover_url_fallback: Some("https://i1.sndcdn.com/x-t500x500.jpg".into()),
+        }));
+    }
+
+    #[test]
+    fn parse_soundcloud_refuses_playlists_and_previews() {
+        let playlist = soundcloud_info(r#"{"_type": "playlist", "title": "Set"}"#);
+        assert_eq!(parse_soundcloud(&playlist), Err(soundcloud::ERR_NOT_TRACK.to_string()));
+        let preview = soundcloud_info(r#"{"formats": [{"format_id": "http_mp3_128k_preview"}]}"#);
+        assert_eq!(parse_soundcloud(&preview), Err(soundcloud::ERR_PROTECTED.to_string()));
     }
 
     #[test]
@@ -377,6 +477,7 @@ mod tests {
             source: "twitch".to_string(),
             formats: vec![],
             has_audio: true,
+            song: None,
         };
         let cache = InfoCache::default();
         let start = Instant::now();

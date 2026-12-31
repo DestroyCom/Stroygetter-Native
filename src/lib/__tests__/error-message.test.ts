@@ -48,6 +48,8 @@ describe("getSourceError", () => {
     ["ERROR: [twitch:clips] Slug: This clip is no longer available", "errorMediaUnavailable", "Twitch"],
     ["ERROR: [twitter] 1: NSFW tweet requires authentication. Use --cookies", "errorMediaPrivate", "X"],
     ["ERROR: [twitter] 1: Twitter API says: Age-restricted adult content", "errorMediaPrivate", "X"],
+    ["ERROR: [soundcloud] 1: This video is DRM protected", "errorSoundcloudProtected", "SoundCloud"],
+    ["ERROR: [soundcloud] a/b: Unable to download JSON metadata: HTTP Error 404: Not Found", "errorSoundcloudNotFound", "SoundCloud"],
     ["ERROR: [twitter] 1: Requested tweet is unavailable", "errorMediaUnavailable", "X"],
     ["ERROR: [twitter] 1: No video could be found in this tweet", "errorTwitterNoVideo", "X"],
     ["ERROR: No suitable extractor found for URL https://example.com", "errorTwitterNoVideo", "X"],
@@ -61,6 +63,15 @@ describe("getSourceError", () => {
   it("reads the codes returned by the Rust side", () => {
     expect(getSourceError("TWITTER_NO_VIDEO")?.key).toBe("videoSelect.errorTwitterNoVideo");
     expect(getSourceError("TWITTER_UNSUPPORTED_URL")?.key).toBe("videoSelect.errorTwitterUnsupportedUrl");
+  });
+
+  it.each([
+    ["SOUNDCLOUD_NOT_TRACK", "errorSoundcloudNotTrack"],
+    ["SOUNDCLOUD_PROTECTED", "errorSoundcloudProtected"],
+    ["SOUNDCLOUD_NOT_FOUND", "errorSoundcloudNotFound"],
+  ])("reads %s and reports it under the same code", (code, key) => {
+    expect(getSourceError(code)).toEqual({ key: `videoSelect.${key}`, source: "SoundCloud" });
+    expect(getErrorReason(code)).toBe(code);
   });
 
   it("ignores YouTube and unknown failures", () => {

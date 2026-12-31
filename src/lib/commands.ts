@@ -45,7 +45,7 @@ export const downloadAudio = (
   url: string, title: string, author: string, thumbnail?: string, format: "mp3" | "wav" = "mp3"
 ): Promise<string> =>
   invoke<string>("download_audio", { url, title, author, thumbnail, format }).catch((e) => {
-    captureIfEnabled(e, { command: "download_audio" });
+    captureIfEnabled(e, { command: "download_audio", source: sourceFromUrl(url) });
     throw e;
   });
 
@@ -95,7 +95,7 @@ export const downloadLibraryReady = (params: {
     lyricsLrc: params.lyricsLrc,
     thumbnail: params.thumbnail,
   }).catch((e) => {
-    captureIfEnabled(e, { command: "download_library_ready" });
+    captureIfEnabled(e, { command: "download_library_ready", source: sourceFromUrl(params.url) });
     throw e;
   });
 

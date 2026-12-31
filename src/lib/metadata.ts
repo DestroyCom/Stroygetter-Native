@@ -1,4 +1,4 @@
-import type { ItunesCoverResult } from "./types";
+import type { ItunesCoverResult, VideoInfo } from "./types";
 
 export interface TrackMetadata {
   title: string;
@@ -226,6 +226,55 @@ export async function resolveLibraryReadyMetadata(
     lyricsLrc,
     // hqdefault always exists — used by Rust backend if primary cover 404s
     coverUrlFallback: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
+  };
+}
+
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Uploads are often titled "Artist - Title" by a label or a fan account, so the uploader is
+ * only the last resort. Unlike for YouTube, nothing is stripped from the title: "(Remix)",
+ * "(Live)" or "(Edit)" identify the track on SoundCloud.
+ */
+export function splitSoundcloudTitle(
+  rawTitle: string,
+  uploader: string,
+  publisherArtist?: string,
+): { artist: string; title: string } {
+  const match = rawTitle.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  if (publisherArtist) {
+    const title = match && sameText(match[1], publisherArtist) ? match[2].trim() : rawTitle;
+    return { artist: publisherArtist, title };
+  }
+  if (match) return { artist: match[1].trim(), title: match[2].trim() };
+  return { artist: uploader, title: rawTitle };
+}
+
+/**
+ * SoundCloud's own data comes first: many tracks (remixes, demos, mixes) exist nowhere else,
+ * and a lookup would tag them as another song. Lookups only add the lyrics, and the album
+ * when artist and title match exactly.
+ */
+export async function resolveSoundcloudMetadata(
+  info: Pick<VideoInfo, "title" | "author" | "thumbnail" | "song">,
+): Promise<TrackMetadata> {
+  const { artist, title } = splitSoundcloudTitle(info.title, info.author, info.song?.artist);
+  const [itunes, deezer, lyricsLrc] = await Promise.all([
+    searchItunes(artist, title),
+    searchDeezer(artist, title),
+    fetchLrcLibLyrics(title, artist),
+  ]);
+  const exact = [itunes, deezer].find(
+    (r) => r?.artist && r.title && sameText(r.artist, artist) && sameText(r.title, title),
+  );
+  return {
+    title,
+    artist,
+    album: exact?.album ?? "",
+    year: info.song?.year ?? "",
+    coverUrl: info.song?.coverUrl ?? info.thumbnail ?? "",
+    coverUrlFallback: info.song?.coverUrlFallback,
+    lyricsLrc,
   };
 }
 

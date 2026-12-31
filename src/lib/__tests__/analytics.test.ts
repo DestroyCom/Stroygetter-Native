@@ -125,6 +125,8 @@ it.each([
   ["https://x.com/a/status/1", "twitter"],
   ["https://mobile.twitter.com/a/status/1", "twitter"],
   ["https://netflix.com/a", "unknown"],
+  ["https://on.soundcloud.com/AbC", "soundcloud"],
+  ["https://notsoundcloud.com/a/b", "unknown"],
 ])("sourceFromUrl(%s) is %s", (url, source) => {
   expect(sourceFromUrl(url)).toBe(source);
 });

@@ -30,6 +30,10 @@ export function getErrorMessage(error: unknown, fallback: string, maxLength = 28
 }
 
 const SOURCE_ERRORS: Array<[RegExp, string]> = [
+  // SoundCloud: codes from src-tauri/src/soundcloud.rs, or yt-dlp's own words during a download
+  [/SOUNDCLOUD_NOT_TRACK/, "videoSelect.errorSoundcloudNotTrack"],
+  [/SOUNDCLOUD_PROTECTED|\[soundcloud\].*DRM protected/i, "videoSelect.errorSoundcloudProtected"],
+  [/SOUNDCLOUD_NOT_FOUND|\[soundcloud\].*HTTP Error 404/i, "videoSelect.errorSoundcloudNotFound"],
   // yt-dlp words TikTok's status 10204 this way, but TikTok also sends it for deleted posts
   [/IP address is blocked/i, "videoSelect.errorMediaMissingOrBlocked"],
   [/HTTP Error 429|Too Many Requests/i, "videoSelect.errorSourceBlocked"],
@@ -56,10 +60,11 @@ const SOURCES: Array<[RegExp, string]> = [
   [/ERROR: Unsupported URL: https:\/\/www\.tiktok\.com\/(\?|\s*$)/, "TikTok"],
   [/ERROR: \[[\w.:]*twitch/i, "Twitch"],
   [/ERROR: \[twitter|ERROR: No suitable extractor|^TWITTER_/, "X"],
+  [/ERROR: \[soundcloud|^SOUNDCLOUD_/, "SoundCloud"],
 ];
 
 /**
- * Translation key for the TikTok / Twitch / X failures a user can act on, read from yt-dlp's
+ * Translation key for the TikTok / Twitch / X / SoundCloud failures a user can act on, read from yt-dlp's
  * ERROR lines. Null for anything else, YouTube included: the raw message is shown.
  */
 export function getSourceError(error: unknown): { key: string; source: string } | null {

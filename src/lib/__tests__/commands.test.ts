@@ -11,7 +11,7 @@ vi.mock("@/lib/settings", () => ({
   loadDownloadSettings: () => ({ errorReportingEnabled: true }),
 }));
 
-import { fetchVideoInfo } from "@/lib/commands";
+import { downloadAudio, fetchVideoInfo } from "@/lib/commands";
 
 describe("error reporting", () => {
   beforeEach(() => {
@@ -25,6 +25,20 @@ describe("error reporting", () => {
     expect(captureException).toHaveBeenCalledWith("ERROR: [TikTok] 1: Unable to extract data", {
       tags: { command: "fetch_video_info", source: "tiktok" },
     });
+  });
+
+  it("tags audio extraction failures with their source", async () => {
+    invoke.mockRejectedValueOnce("ffmpeg failed");
+    await expect(downloadAudio("https://soundcloud.com/a/b", "t", "a")).rejects.toBeTruthy();
+    expect(captureException).toHaveBeenCalledWith("ffmpeg failed", {
+      tags: { command: "download_audio", source: "soundcloud" },
+    });
+  });
+
+  it("does not report SoundCloud refusals", async () => {
+    invoke.mockRejectedValueOnce("SOUNDCLOUD_PROTECTED");
+    await expect(fetchVideoInfo("https://soundcloud.com/a/b")).rejects.toBeTruthy();
+    expect(captureException).not.toHaveBeenCalled();
   });
 
   it("does not report failures that are not bugs", async () => {

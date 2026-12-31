@@ -38,6 +38,7 @@ via un installeur natif Windows / macOS / Linux.
 - TikTok : vidéo (avec et sans watermark) + audio
 - **Twitch : clips uniquement** (VODs désactivés) — inclus contrairement à la spec initiale
 - **X (Twitter)**: videos and GIFs of public posts, MP4 or MP3 (added after MVP 1)
+- **SoundCloud** (added after MVP 1): single tracks only (no playlists), MP3 / WAV / Library Ready. Tags come from SoundCloud itself; lookups only add the album (exact match) and lyrics. "Preview" formats (30 s extracts of Go+ tracks) are refused, never saved. See `src-tauri/src/soundcloud.rs`
 - Cache local SQLite (éviter de re-télécharger)
 - Plateformes : Windows, macOS (Apple Silicon), Linux
 
@@ -72,6 +73,7 @@ src-tauri/
   src/
     db.rs          schéma rusqlite + insert/get_history
     sidecar.rs     runner sidecar async
+    soundcloud.rs  SoundCloud URL parsing, yt-dlp args, error codes
     commands/
       info.rs      fetch_video_info (yt-dlp --dump-json)
       download.rs  download_video, download_audio, download_tiktok, download_twitch, download_twitter
@@ -137,9 +139,11 @@ TikTok   : https://www.tiktok.com/@user/(video|photo)/ID
            https://www.tiktok.com/t/XXXX/
 Twitch   : https://www.twitch.tv/videos/ID  (clips, pas VODs)
 X        : https://x.com/user/status/ID[/video/N] (also twitter.com, mobile hosts, /i/status/)
+SoundCloud : https://soundcloud.com/user/track[/s-TOKEN]
+             https://on.soundcloud.com/XXXX
 ```
 
-Fonction `detectSource(url)` → retourne `"youtube" | "tiktok" | "twitch" | "twitter" | null`.
+Fonction `detectSource(url)` → retourne `"youtube" | "tiktok" | "twitch" | "twitter" | "soundcloud" | null`.
 
 X (Twitter) lives in `src-tauri/src/twitter.rs`: canonical URL, format list and yt-dlp args.
 Always call yt-dlp with `twitter::build_args()`: `--use-extractors twitter` stops it from following links
@@ -148,7 +152,7 @@ setting is what gives access to them.
 
 ### 2. Métadonnées
 
-**yt-dlp --dump-json** est utilisé pour YouTube, TikTok, Twitch et X.
+**yt-dlp --dump-json** est utilisé pour YouTube, TikTok, Twitch, X et SoundCloud.
 
 Commande spawned :
 
@@ -216,7 +220,7 @@ export interface VideoInfo {
   duration: number;
   thumbnail: string;
   formats: DownloadFormat[];
-  source: "youtube" | "tiktok" | "twitch" | "twitter";
+  source: "youtube" | "tiktok" | "twitch" | "twitter" | "soundcloud";
 }
 
 export interface DownloadFormat {
@@ -303,13 +307,13 @@ make lint      # tsc --noEmit
 
 Events trackés : `app_started`, navigation (`page_view`), `download_started/completed/failed`, `error_displayed`, `metadata_opened_from`, `metadata_saved`, `itunes_cover_searched/selected`, `language_changed`, `analytics_toggled`, `error_reporting_toggled`, `cookies_toggled`.
 
-`download_failed.reason` and `error_displayed.message` are the website's codes (`MEDIA_PRIVATE`, `MEDIA_UNAVAILABLE`, `MEDIA_MISSING_OR_BLOCKED`, `SOURCE_BLOCKED`) or `UNKNOWN`, built by `getErrorReason()`. Never send a raw error or a URL. A new source goes in `sourceFromUrl()` (`analytics.ts`) and `getSourceError()` (`error-message.ts`).
+`download_failed.reason` and `error_displayed.message` are the website's codes (`MEDIA_PRIVATE`, `MEDIA_UNAVAILABLE`, `MEDIA_MISSING_OR_BLOCKED`, `SOURCE_BLOCKED`, SoundCloud's own `SOUNDCLOUD_*`) or `UNKNOWN`, built by `getErrorReason()`. Never send a raw error or a URL. A new source goes in `sourceFromUrl()` (`analytics.ts`) and `getSourceError()` (`error-message.ts`).
 
 Config : `VITE_UMAMI_WEBSITE_ID` (Vite env var). Désactivable via toggle Settings → `analyticsEnabled` dans localStorage.
 
 ### Error Reporting (GlitchTip)
 
-**Frontend** : `@sentry/react` initialisé dans `src/main.tsx` si `VITE_GLITCHTIP_DSN` défini. `<Sentry.ErrorBoundary>` wraps `<App>`. Chaque invoke() dans `commands.ts` appelle `captureIfEnabled()` dans son `.catch()`. Events are tagged with `command` (and `source` when loading a link). Failures known to `getSourceError()` are not sent: they are not bugs, and Umami counts them.
+**Frontend** : `@sentry/react` initialisé dans `src/main.tsx` si `VITE_GLITCHTIP_DSN` défini. `<Sentry.ErrorBoundary>` wraps `<App>`. Chaque invoke() dans `commands.ts` appelle `captureIfEnabled()` dans son `.catch()`. Events are tagged with `command` (and `source` when loading a link or extracting audio). Failures known to `getSourceError()` are not sent: they are not bugs, and Umami counts them.
 
 **Rust** : crate `sentry 0.34` dans `Cargo.toml`. `init_sentry()` dans `lib.rs` utilise `option_env!("GLITCHTIP_DSN")` (évalué à la compilation). Installe automatiquement un panic hook.
 
