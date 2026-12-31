@@ -19,6 +19,10 @@ export function getErrorMessage(error: unknown, fallback: string, maxLength = 28
     }
   }
 
+  // yt-dlp prints its warnings first: without this, truncation could drop the actual error
+  const errorStart = message?.search(/^ERROR: /m) ?? -1;
+  if (message && errorStart > 0) message = message.slice(errorStart);
+
   const normalized = message?.replace(/\s+/g, " ").trim();
   if (!normalized) return fallback;
   if (normalized.length <= limit) return normalized;
@@ -28,12 +32,12 @@ export function getErrorMessage(error: unknown, fallback: string, maxLength = 28
 const SOURCE_ERRORS: Array<[RegExp, string]> = [
   [/IP address is blocked|HTTP Error 429|Too Many Requests/i, "videoSelect.errorSourceBlocked"],
   [
-    /do not have permission to view|requiring login|Log in(to| for) |only available for registered users|requires authentication|not authorized to view|age-restricted/i,
+    /do not have permission to view|requiring login|Log in(to| for) |logged into an account|does not have access to this subscriber-only|only available for registered users|requires authentication|not authorized to view|age-restricted/i,
     "videoSelect.errorMediaPrivate",
   ],
   // "status code 0" means the page could not be read, not that the post is gone
   [
-    /no longer available|Video not available, status code (?!0\b)\d+|HTTP Error 404/i,
+    /no longer available|Video \S+ does not exist|Video not available, status code (?!0\b)\d+|HTTP Error 404/i,
     "videoSelect.errorMediaUnavailable",
   ],
   // X (Twitter)

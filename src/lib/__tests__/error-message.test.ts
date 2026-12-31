@@ -19,6 +19,11 @@ describe("getErrorMessage", () => {
     expect(getErrorMessage("123456", "Download failed", 5)).toBe("1234…");
   });
 
+  it("keeps the error when long warnings come first", () => {
+    const raw = `process exited with error: WARNING: ${"x".repeat(400)}\nERROR: [youtube] a: Video unavailable\n`;
+    expect(getErrorMessage(raw, "Download failed")).toBe("ERROR: [youtube] a: Video unavailable");
+  });
+
   it("uses the fallback for empty or unknown errors", () => {
     expect(getErrorMessage("  ", "Download failed")).toBe("Download failed");
     expect(getErrorMessage({ reason: "unknown" }, "Download failed")).toBe("Download failed");
@@ -44,6 +49,9 @@ describe("getSourceError", () => {
     ["ERROR: [twitter] 1: Requested tweet is unavailable", "errorMediaUnavailable", "X"],
     ["ERROR: [twitter] 1: No video could be found in this tweet", "errorTwitterNoVideo", "X"],
     ["ERROR: No suitable extractor found for URL https://example.com", "errorTwitterNoVideo", "X"],
+    ["ERROR: [twitch:vod] v1: Video v1 does not exist", "errorMediaUnavailable", "Twitch"],
+    ["ERROR: [twitch:vod] v1: You must be logged into an account that has access to this subscriber-only content", "errorMediaPrivate", "Twitch"],
+    ["ERROR: [twitch:vod] v1: Your account does not have access to this subscriber-only content", "errorMediaPrivate", "Twitch"],
   ])("%s", (line, key, source) => {
     expect(getSourceError(tauri(line))).toEqual({ key: `videoSelect.${key}`, source });
   });
