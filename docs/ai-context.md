@@ -172,6 +172,12 @@ Formats fixes (pas de sélection dynamique) :
 // itag 303 = audio MP3
 ```
 
+### 4 bis. TikTok / Twitch: cache and errors
+
+- `InfoCache` (`info.rs`): TikTok / Twitch metadata kept 10 min in memory, so reopening a link does not run yt-dlp again.
+- Twitch formats: best landscape format first (the UI selects the first entry), portrait versions last.
+- `getSourceError` (`src/lib/error-message.ts`): translates the yt-dlp errors a user can act on (private post, deleted post, blocked IP). Same patterns as `lib/media-errors.ts` in the web repo.
+
 ### 5. Extraction audio
 
 yt-dlp extrait l'audio (`-x`) dans un dossier temporaire, puis le fichier est copié dans le dossier de
@@ -287,13 +293,15 @@ make lint      # tsc --noEmit
 - `trackPageView()` — appelle `window.umami?.track()` sans arg (capte la route courante)
 - `trackAppStarted()` — async, envoie `app_started` avec version/os/locale
 
-Events trackés : `app_started`, navigation (`page_view`), `download_started/completed/failed`, `metadata_opened_from`, `metadata_saved`, `itunes_cover_searched/selected`, `language_changed`, `analytics_toggled`, `error_reporting_toggled`, `cookies_toggled`.
+Events trackés : `app_started`, navigation (`page_view`), `download_started/completed/failed`, `error_displayed`, `metadata_opened_from`, `metadata_saved`, `itunes_cover_searched/selected`, `language_changed`, `analytics_toggled`, `error_reporting_toggled`, `cookies_toggled`.
+
+`download_failed.reason` and `error_displayed.message` are the website's codes (`MEDIA_PRIVATE`, `MEDIA_UNAVAILABLE`, `MEDIA_MISSING_OR_BLOCKED`, `SOURCE_BLOCKED`) or `UNKNOWN`, built by `getErrorReason()`. Never send a raw error or a URL. A new source goes in `sourceFromUrl()` (`analytics.ts`) and `getSourceError()` (`error-message.ts`).
 
 Config : `VITE_UMAMI_WEBSITE_ID` (Vite env var). Désactivable via toggle Settings → `analyticsEnabled` dans localStorage.
 
 ### Error Reporting (GlitchTip)
 
-**Frontend** : `@sentry/react` initialisé dans `src/main.tsx` si `VITE_GLITCHTIP_DSN` défini. `<Sentry.ErrorBoundary>` wraps `<App>`. Chaque invoke() dans `commands.ts` appelle `captureIfEnabled()` dans son `.catch()`.
+**Frontend** : `@sentry/react` initialisé dans `src/main.tsx` si `VITE_GLITCHTIP_DSN` défini. `<Sentry.ErrorBoundary>` wraps `<App>`. Chaque invoke() dans `commands.ts` appelle `captureIfEnabled()` dans son `.catch()`. Events are tagged with `command` (and `source` when loading a link). Failures known to `getSourceError()` are not sent: they are not bugs, and Umami counts them.
 
 **Rust** : crate `sentry 0.34` dans `Cargo.toml`. `init_sentry()` dans `lib.rs` utilise `option_env!("GLITCHTIP_DSN")` (évalué à la compilation). Installe automatiquement un panic hook.
 

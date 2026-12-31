@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { GetterInput } from "@/components/custom/GetterInput";
 import { VideoLoading } from "@/components/custom/VideoLoading";
 import { VideoSelect } from "@/components/custom/VideoSelect";
-import { trackEvent } from "@/lib/analytics";
+import { sourceFromUrl, trackEvent } from "@/lib/analytics";
 import {
 	downloadAudio,
 	downloadLibraryReady,
@@ -17,7 +17,7 @@ import {
 	onDownloadProgress,
 } from "@/lib/commands";
 import { resolveLibraryReadyMetadata } from "@/lib/metadata";
-import { getErrorMessage } from "@/lib/error-message";
+import { getErrorMessage, getErrorReason, getSourceError } from "@/lib/error-message";
 import type { DownloadFormat, VideoInfo } from "@/lib/types";
 
 export function Fetch() {
@@ -48,16 +48,26 @@ export function Fetch() {
 
 		fetchVideoInfo(url)
 			.then(setInfo)
-			.catch((e: unknown) =>
-				setFetchError(e instanceof Error ? e.message : String(e)),
-			)
+			.catch((e: unknown) => {
+				trackEvent("error_displayed", {
+					type: "video_load_error",
+					source: sourceFromUrl(url),
+					message: getErrorReason(e),
+				});
+				const known = getSourceError(e);
+				setFetchError(
+					known
+						? t(known.key, { source: known.source })
+						: getErrorMessage(e, t("videoSelect.errorFetch")),
+				);
+			})
 			.finally(() => {
 				setIsLoading(false);
 				clearInterval(timer);
 			});
 
 		return () => clearInterval(timer);
-	}, [url, navigate]);
+	}, [url, navigate, t]);
 
 	useEffect(() => {
 		let unlisten: (() => void) | null = null;
@@ -176,8 +186,11 @@ export function Fetch() {
 			window.dispatchEvent(new Event("download-complete"));
 			toast.success(t("toast.downloadComplete", "Téléchargement terminé"));
 		} catch (e: unknown) {
-			const errorMsg = getErrorMessage(e, t("videoSelect.errorDownload"));
-			trackEvent("download_failed", { source, format });
+			const known = getSourceError(e);
+			const errorMsg = known
+				? t(known.key, { source: known.source })
+				: getErrorMessage(e, t("videoSelect.errorDownload"));
+			trackEvent("download_failed", { source, format, reason: getErrorReason(e) });
 			setDownloadError(errorMsg);
 		} finally {
 			setIsDownloading(false);

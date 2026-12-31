@@ -1,9 +1,12 @@
 use crate::commands::settings::{build_common_args, build_youtube_args, DownloadSettingsState};
 use crate::sidecar;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, State};
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FormatEntry {
     pub itag: Option<String>,
     #[serde(rename = "formatId")]
@@ -12,7 +15,7 @@ pub struct FormatEntry {
     pub quality_label: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VideoInfo {
     pub title: String,
     pub author: String,
@@ -22,10 +25,33 @@ pub struct VideoInfo {
     pub formats: Vec<FormatEntry>,
 }
 
+const INFO_TTL: Duration = Duration::from_secs(10 * 60);
+
+/// TikTok / Twitch metadata of the last few minutes, so reopening a link does not run
+/// yt-dlp again. In memory only: thumbnail URLs expire.
+#[derive(Default)]
+pub struct InfoCache(Mutex<HashMap<String, (Instant, VideoInfo)>>);
+
+impl InfoCache {
+    fn get(&self, url: &str, now: Instant) -> Option<VideoInfo> {
+        let mut entries = self.0.lock().ok()?;
+        entries.retain(|_, (stored_at, _)| now.duration_since(*stored_at) < INFO_TTL);
+        entries.get(url).map(|(_, info)| info.clone())
+    }
+
+    fn insert(&self, url: &str, info: &VideoInfo, now: Instant) {
+        if let Ok(mut entries) = self.0.lock() {
+            entries.insert(url.to_string(), (now, info.clone()));
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct YtDlpFormat {
     format_id: Option<String>,
     height: Option<f64>,
+    #[serde(default)]
+    fps: Option<f64>,
     vcodec: Option<String>,
     acodec: Option<String>,
     format_note: Option<String>,
@@ -96,13 +122,34 @@ fn parse_youtube_formats(formats: &[YtDlpFormat]) -> Vec<FormatEntry> {
 }
 
 fn parse_twitch_formats(formats: &[YtDlpFormat]) -> Vec<FormatEntry> {
-    formats
+    let is_portrait = |f: &YtDlpFormat| {
+        f.format_id.as_deref().is_some_and(|id| id.starts_with("portrait"))
+    };
+    let mut sorted: Vec<&YtDlpFormat> = formats
         .iter()
         .filter(|f| f.vcodec.as_deref() != Some("none"))
+        .collect();
+    // yt-dlp lists the worst format first and the UI selects the first entry: best
+    // landscape format first, portrait versions last.
+    sorted.sort_by(|a, b| {
+        is_portrait(a)
+            .cmp(&is_portrait(b))
+            .then(b.height.unwrap_or(0.0).total_cmp(&a.height.unwrap_or(0.0)))
+            .then(b.fps.unwrap_or(0.0).total_cmp(&a.fps.unwrap_or(0.0)))
+    });
+    sorted
+        .into_iter()
         .map(|f| FormatEntry {
             itag: None,
             format_id: f.format_id.clone(),
-            quality_label: f.format_note.clone().or_else(|| f.height.map(|h| format!("{}p", h))),
+            quality_label: f.format_note.clone().or_else(|| {
+                f.height.map(|h| {
+                    let fps = f.fps.unwrap_or(0.0).round();
+                    let fps = if fps > 30.0 { format!(" {fps}fps") } else { String::new() };
+                    let orientation = if is_portrait(f) { " (portrait)" } else { "" };
+                    format!("{h}p{fps}{orientation}")
+                })
+            }),
         })
         .collect()
 }
@@ -111,8 +158,18 @@ fn parse_twitch_formats(formats: &[YtDlpFormat]) -> Vec<FormatEntry> {
 pub async fn fetch_video_info(
     app: AppHandle,
     dl_settings: State<'_, DownloadSettingsState>,
+    cache: State<'_, InfoCache>,
     url: String,
 ) -> Result<VideoInfo, String> {
+    let source = detect_source(&url);
+    let cacheable = matches!(source, "tiktok" | "twitch");
+    if cacheable {
+        if let Some(info) = cache.get(&url, Instant::now()) {
+            log::info!("fetch_video_info: cache hit url={url}");
+            return Ok(info);
+        }
+    }
+
     let settings = dl_settings.0.lock().map_err(|e| e.to_string())?.clone();
     let mut args = build_common_args(&settings);
     if crate::pot::is_youtube_url(&url) {
@@ -135,7 +192,6 @@ pub async fn fetch_video_info(
             format!("failed to parse yt-dlp output: {}", e)
         })?;
 
-    let source = detect_source(&url);
     log::info!("fetch_video_info: source={source} url={url}");
 
     let formats = match source {
@@ -152,7 +208,7 @@ pub async fn fetch_video_info(
         _ => vec![],
     };
 
-    Ok(VideoInfo {
+    let video = VideoInfo {
         title: info.title.unwrap_or_else(|| "Unknown".to_string()),
         author: info
             .channel
@@ -162,7 +218,11 @@ pub async fn fetch_video_info(
         duration: info.duration,
         source: source.to_string(),
         formats,
-    })
+    };
+    if cacheable {
+        cache.insert(&url, &video, Instant::now());
+    }
+    Ok(video)
 }
 
 #[cfg(test)]
@@ -188,6 +248,7 @@ mod tests {
         YtDlpFormat {
             format_id: Some(id.to_string()),
             height: h,
+            fps: None,
             vcodec: Some(vcodec.to_string()),
             acodec: acodec.map(|s| s.to_string()),
             format_note: None,
@@ -235,5 +296,48 @@ mod tests {
         assert_eq!(result.len(), 2);
         assert_eq!(result[0].quality_label.as_deref(), Some("1080p"));
         assert_eq!(result[1].quality_label.as_deref(), Some("720p"));
+    }
+
+    #[test]
+    fn parse_twitch_formats_puts_best_landscape_first() {
+        // yt-dlp order: worst first, portrait versions before everything else
+        let mut formats = vec![
+            fmt("portrait-1080", Some(1080.0), "avc1", None),
+            fmt("480", Some(480.0), "avc1", None),
+            fmt("1080", Some(1080.0), "avc1", None),
+        ];
+        formats[0].fps = Some(60.0);
+        formats[1].fps = Some(30.0);
+        formats[2].fps = Some(60.0);
+        let labels: Vec<_> = parse_twitch_formats(&formats)
+            .into_iter()
+            .map(|f| (f.format_id.unwrap(), f.quality_label.unwrap()))
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                ("1080".to_string(), "1080p 60fps".to_string()),
+                ("480".to_string(), "480p".to_string()),
+                ("portrait-1080".to_string(), "1080p 60fps (portrait)".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn info_cache_expires() {
+        let info = VideoInfo {
+            title: "t".to_string(),
+            author: "a".to_string(),
+            thumbnail: None,
+            duration: None,
+            source: "twitch".to_string(),
+            formats: vec![],
+        };
+        let cache = InfoCache::default();
+        let start = Instant::now();
+        cache.insert("url", &info, start);
+        assert!(cache.get("url", start + Duration::from_secs(60)).is_some());
+        assert!(cache.get("other", start).is_none());
+        assert!(cache.get("url", start + INFO_TTL).is_none());
     }
 }

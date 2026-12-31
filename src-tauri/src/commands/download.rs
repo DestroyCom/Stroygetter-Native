@@ -451,9 +451,15 @@ pub async fn download_twitch(
 
     // out already exists as an empty reservation placeholder — without this,
     // yt-dlp treats it as "already downloaded" and skips the real download.
-    let mut args = vec!["--force-overwrites".to_string()];
+    let mut args = vec!["--no-playlist".to_string(), "--force-overwrites".to_string()];
     if is_audio {
-        args.extend(["-x".to_string(), "--audio-format".to_string(), "mp3".to_string()]);
+        args.extend([
+            "-f".to_string(),
+            "bestaudio/best".to_string(),
+            "-x".to_string(),
+            "--audio-format".to_string(), "mp3".to_string(),
+            "--audio-quality".to_string(), "192K".to_string(),
+        ]);
         if let Some(ffmpeg) = get_sidecar_exe("ffmpeg") {
             args.push("--ffmpeg-location".to_string());
             args.push(ffmpeg);

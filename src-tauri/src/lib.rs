@@ -95,6 +95,7 @@ pub fn run() {
                 .app_data_dir()
                 .unwrap_or_else(|_| std::path::PathBuf::from("."));
             let conn = db::open_or_memory(&app_data_dir);
+            app.manage(commands::info::InfoCache::default());
             app.manage(DbConn(std::sync::Mutex::new(conn)));
             app.manage(DownloadSettingsState(std::sync::Mutex::new(
                 commands::settings::DownloadSettings::default(),
