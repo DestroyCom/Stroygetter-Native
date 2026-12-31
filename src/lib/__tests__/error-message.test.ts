@@ -77,6 +77,8 @@ describe("getSourceError", () => {
   it.each([
     ["INSTAGRAM_UNSUPPORTED", "errorInstagramUnsupported"],
     ["INSTAGRAM_RATE_LIMITED", "errorInstagramRateLimited"],
+    ["INSTAGRAM_STORY_NEEDS_COOKIES", "errorInstagramStoryNeedsCookies"],
+    ["INSTAGRAM_STORY_UNAVAILABLE", "errorInstagramStoryUnavailable"],
     ["INSTAGRAM_LOGIN_REQUIRED", "errorInstagramLoginRequired"],
   ])("reads %s and reports it under the same code", (code, key) => {
     expect(getSourceError(code)).toEqual({ key: `videoSelect.${key}`, source: "Instagram" });

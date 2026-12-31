@@ -37,6 +37,8 @@ const SOURCE_ERRORS: Array<[RegExp, string]> = [
   // Instagram: codes from src-tauri/src/commands/instagram.rs
   [/INSTAGRAM_UNSUPPORTED/, "videoSelect.errorInstagramUnsupported"],
   [/INSTAGRAM_RATE_LIMITED/, "videoSelect.errorInstagramRateLimited"],
+  [/INSTAGRAM_STORY_NEEDS_COOKIES/, "videoSelect.errorInstagramStoryNeedsCookies"],
+  [/INSTAGRAM_STORY_UNAVAILABLE/, "videoSelect.errorInstagramStoryUnavailable"],
   [/INSTAGRAM_LOGIN_REQUIRED/, "videoSelect.errorInstagramLoginRequired"],
   // yt-dlp words TikTok's status 10204 this way, but TikTok also sends it for deleted posts
   [/IP address is blocked/i, "videoSelect.errorMediaMissingOrBlocked"],
