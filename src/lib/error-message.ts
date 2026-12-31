@@ -32,7 +32,7 @@ export function getErrorMessage(error: unknown, fallback: string, maxLength = 28
 const SOURCE_ERRORS: Array<[RegExp, string]> = [
   [/IP address is blocked|HTTP Error 429|Too Many Requests/i, "videoSelect.errorSourceBlocked"],
   [
-    /do not have permission to view|requiring login|Log in(to| for) |logged into an account|only available for registered users/i,
+    /do not have permission to view|requiring login|Log in(to| for) |logged into an account|does not have access to this subscriber-only|only available for registered users/i,
     "videoSelect.errorMediaPrivate",
   ],
   // "status code 0" means the page could not be read, not that the post is gone

@@ -46,6 +46,7 @@ describe("getSourceError", () => {
     ["ERROR: [twitch:clips] Slug: This clip is no longer available", "errorMediaUnavailable", "Twitch"],
     ["ERROR: [twitch:vod] v1: Video v1 does not exist", "errorMediaUnavailable", "Twitch"],
     ["ERROR: [twitch:vod] v1: You must be logged into an account that has access to this subscriber-only content", "errorMediaPrivate", "Twitch"],
+    ["ERROR: [twitch:vod] v1: Your account does not have access to this subscriber-only content", "errorMediaPrivate", "Twitch"],
   ])("%s", (line, key, source) => {
     expect(getSourceError(tauri(line))).toEqual({ key: `videoSelect.${key}`, source });
   });
