@@ -57,6 +57,13 @@ describe("Fetch, Instagram posts", () => {
     await waitFor(() => expect(downloadArgs()).toMatchObject({ item: 3, kind: "video" }));
   });
 
+  it("downloads a story through its own link, not the link of all the stories", async () => {
+    const story = "https://www.instagram.com/stories/nasa/123/";
+    open([photo(1), { ...video(2), url: story }]);
+    fireEvent.click(await screen.findByText("videoSelect.downloadItemVideo 2"));
+    await waitFor(() => expect(downloadArgs()).toMatchObject({ url: story, kind: "video" }));
+  });
+
   it("downloads a photo from its image URL", async () => {
     open([photo(1)]);
     fireEvent.click(await screen.findByText("videoSelect.downloadItemPhoto 1"));

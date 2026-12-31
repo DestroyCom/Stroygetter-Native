@@ -185,7 +185,7 @@ export function Fetch() {
 			) {
 				const target = item ?? info.items[0];
 				await downloadInstagram(
-					url,
+					target.url ?? url,
 					target.index,
 					INSTAGRAM_KIND[fmt],
 					info.title,

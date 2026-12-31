@@ -36,7 +36,7 @@ via un installeur natif Windows / macOS / Linux.
 
 - YouTube : vidéo (multi-qualité) + audio seul
 - TikTok : vidéo (avec et sans watermark) + audio
-- Instagram (added after MVP 1): reels, videos, photos, carousels, audio of a single video
+- Instagram (added after MVP 1): reels, videos, photos, carousels, stories (browser cookies required), audio of a single video
 - **Twitch : clips uniquement** (VODs désactivés) — inclus contrairement à la spec initiale
 - **X (Twitter)**: videos and GIFs of public posts, MP4 or MP3 (added after MVP 1)
 - **SoundCloud** (added after MVP 1): single tracks only (no playlists), MP3 / WAV / Library Ready. Tags come from SoundCloud itself; lookups only add the album (exact match) and lyrics. "Preview" formats (30 s extracts of Go+ tracks) are refused, never saved. See `src-tauri/src/soundcloud.rs`
@@ -143,7 +143,7 @@ TikTok   : https://www.tiktok.com/@user/(video|photo)/ID
            https://vm.tiktok.com/XXXX/
            https://www.tiktok.com/t/XXXX/
 Twitch   : https://www.twitch.tv/videos/ID  (clips, pas VODs)
-Instagram: https://www.instagram.com/(p|reel|reels|tv)/ID, /<user>/reel/ID, /share/reel/ID
+Instagram: https://www.instagram.com/(p|reel|reels|tv)/ID, /<user>/reel/ID, /share/reel/ID, /stories/<user>[/ID]
 X        : https://x.com/user/status/ID[/video/N] (also twitter.com, mobile hosts, /i/status/)
 SoundCloud : https://soundcloud.com/user/track[/s-TOKEN]
              https://on.soundcloud.com/XXXX
@@ -202,7 +202,10 @@ Formats fixes (pas de sélection dynamique) :
 - A post is a list of `MediaItem` (`VideoInfo.items`). `index` is the position in the post, passed to yt-dlp as `-I`. A lone video uses `VideoSelect`, anything else `PostItems`.
 - Previews are `data:` URLs built in Rust: Instagram's CDN forbids showing its images from another origin. For the same reason the history keeps no thumbnail.
 - Without an account Instagram only shows public posts and limits how many. yt-dlp needs browser impersonation (`curl_cffi`), bundled in the official yt-dlp executables: do not replace the sidecar with a build that lacks it.
-- Errors are codes (`INSTAGRAM_UNSUPPORTED`, `INSTAGRAM_RATE_LIMITED`, `INSTAGRAM_LOGIN_REQUIRED`) translated by `getSourceError`.
+- **Stories** (`/stories/<user>/` = all current ones, `/stories/<user>/<id>/` = that one) always need a logged-in account. Without browser cookies the app answers `INSTAGRAM_STORY_NEEDS_COOKIES` and sends no request. Highlights are not supported.
+- yt-dlp drops the photos of a story. `src-tauri/ytdlp-plugins/` holds a small yt-dlp plugin that keeps them, as a format named `photo`. It is compiled into the app, written to the app data folder at each story lookup and passed with `--plugin-dirs`. It overrides a private method of yt-dlp: if photos go missing after a yt-dlp update, look there first.
+- Each story item has its own `url`, used for the download: positions shift when older stories expire.
+- Errors are codes (`INSTAGRAM_UNSUPPORTED`, `INSTAGRAM_RATE_LIMITED`, `INSTAGRAM_LOGIN_REQUIRED`, `INSTAGRAM_STORY_NEEDS_COOKIES`, `INSTAGRAM_STORY_UNAVAILABLE`) translated by `getSourceError`.
 
 ### 5. Extraction audio
 

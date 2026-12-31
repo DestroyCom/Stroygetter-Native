@@ -16,6 +16,8 @@ use tauri::{AppHandle, Manager, State};
 pub struct MediaItem {
     /// 1-based position in the post, as expected by yt-dlp's `-I`.
     pub index: usize,
+    /// Stories only: the item's own link. Its position changes as older stories expire.
+    pub url: Option<String>,
     /// "photo" or "video"
     pub kind: String,
     /// Largest image. For videos: the cover.
@@ -34,11 +36,13 @@ struct Thumbnail {
 
 #[derive(Deserialize)]
 struct Format {
+    format_id: Option<String>,
     acodec: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct Entry {
+    id: Option<String>,
     title: Option<String>,
     description: Option<String>,
     channel: Option<String>,
@@ -58,16 +62,64 @@ struct ParsedItem {
 const MAX_TITLE_CHARS: usize = 60;
 const PREVIEW_MIN_WIDTH: f64 = 640.0;
 
+/// Format ID that our yt-dlp plugin gives to the photos of a story.
+const PHOTO_FORMAT_ID: &str = "photo";
+
+/// yt-dlp loads plugins from `<plugin dir>/<package>/yt_dlp_plugins/extractor/`.
+const STORY_PLUGIN_PATH: &str = "stroygetter/yt_dlp_plugins/extractor/instagram_story_photos.py";
+const STORY_PLUGIN: &str =
+    include_str!("../../ytdlp-plugins/stroygetter/yt_dlp_plugins/extractor/instagram_story_photos.py");
+
+/// Path segments of an instagram.com link, empty for any other link.
+fn path_segments(url: &str) -> Vec<String> {
+    url::Url::parse(url.trim())
+        .ok()
+        .filter(|u| matches!(u.host_str(), Some("instagram.com" | "www.instagram.com")))
+        .and_then(|u| u.path_segments().map(|s| s.filter(|p| !p.is_empty()).map(String::from).collect()))
+        .unwrap_or_default()
+}
+
+/// `/stories/<user>/` (all the current stories) or `/stories/<user>/<id>/` (that one).
+#[derive(Debug, PartialEq)]
+struct StoryLink {
+    user: String,
+    id: Option<u64>,
+}
+
+impl StoryLink {
+    /// None for anything else, highlights included.
+    fn parse(url: &str) -> Option<Self> {
+        let segments = path_segments(url);
+        let (user, id) = match segments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+            ["stories", user] => (user, None),
+            ["stories", user, id] => (user, Some(id.parse().ok()?)),
+            _ => return None,
+        };
+        let is_username = user.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_'));
+        (is_username && user != "highlights").then(|| Self { user: user.to_string(), id })
+    }
+
+    /// Rebuilt link, without the tracking parameters of the pasted one.
+    fn url(&self) -> String {
+        match self.id {
+            Some(id) => format!("https://www.instagram.com/stories/{}/{id}/", self.user),
+            None => format!("https://www.instagram.com/stories/{}/", self.user),
+        }
+    }
+}
+
+/// yt-dlp reports Instagram's numeric IDs in the short form used by post links.
+fn shortcode_to_id(shortcode: &str) -> Option<u64> {
+    const CHARS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    shortcode.chars().try_fold(0u64, |id, c| {
+        id.checked_mul(64)?.checked_add(CHARS.find(c)? as u64)
+    })
+}
+
 /// True for links to a post, reel or video. Profiles, stories and sound pages are not posts.
 fn is_post_url(url: &str) -> bool {
-    let Ok(parsed) = url::Url::parse(url.trim()) else { return false };
-    if !matches!(parsed.host_str(), Some("instagram.com" | "www.instagram.com")) {
-        return false;
-    }
-    let segments: Vec<&str> = parsed
-        .path_segments()
-        .map(|s| s.filter(|p| !p.is_empty()).collect())
-        .unwrap_or_default();
+    let segments = path_segments(url);
+    let segments: Vec<&str> = segments.iter().map(String::as_str).collect();
     // /p/ID, /<user>/p/ID and /share/p/ID
     let is_kind = |s: &str| matches!(s, "p" | "tv" | "reel" | "reels");
     match segments.as_slice() {
@@ -99,6 +151,33 @@ fn map_error(err: String) -> String {
     }
 }
 
+/// Instagram shows stories to logged-in accounts only, and yt-dlp words every failure as a missing login.
+fn map_story_error(err: String) -> String {
+    let text = err.to_lowercase();
+    if text.contains("content is unreachable") || text.contains("log in to access this content") {
+        return "INSTAGRAM_STORY_UNAVAILABLE".to_string();
+    }
+    match map_error(err) {
+        code if code == "INSTAGRAM_LOGIN_REQUIRED" => "INSTAGRAM_STORY_UNAVAILABLE".to_string(),
+        other => other,
+    }
+}
+
+/// Writes our yt-dlp plugin to disk and returns the folder for `--plugin-dirs`.
+fn install_story_plugin(app_data_dir: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    let dir = app_data_dir.join("ytdlp-plugins");
+    let file = dir.join(STORY_PLUGIN_PATH);
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&file, STORY_PLUGIN)?;
+    Ok(dir)
+}
+
+fn has_cookies(settings: &DownloadSettings) -> bool {
+    settings.use_cookies && !settings.cookies_browser.is_empty()
+}
+
 fn parse_item(entry: &Entry, index: usize) -> Option<ParsedItem> {
     let mut images: Vec<(f64, &str)> = entry
         .thumbnails
@@ -117,13 +196,14 @@ fn parse_item(entry: &Entry, index: usize) -> Option<ParsedItem> {
         .or_else(|| largest.clone());
 
     let formats = entry.formats.as_deref().unwrap_or_default();
-    let is_video = !formats.is_empty();
+    let is_video = formats.iter().any(|f| f.format_id.as_deref() != Some(PHOTO_FORMAT_ID));
     if !is_video && largest.is_none() {
         return None;
     }
     Some(ParsedItem {
         item: MediaItem {
             index,
+            url: None,
             kind: if is_video { "video" } else { "photo" }.to_string(),
             image_url: largest,
             preview: None,
@@ -158,6 +238,21 @@ fn parse_items(post: &Entry) -> Vec<ParsedItem> {
             .collect(),
         None => parse_item(post, 1).into_iter().collect(),
     }
+}
+
+fn parse_story_items(story: &Entry, link: &StoryLink) -> Vec<ParsedItem> {
+    let single = std::slice::from_ref(story);
+    let entries = story.entries.as_deref().unwrap_or(single);
+    entries
+        .iter()
+        .enumerate()
+        .filter_map(|(i, entry)| {
+            let id = link.id.or_else(|| shortcode_to_id(entry.id.as_deref()?))?;
+            let mut parsed = parse_item(entry, i + 1)?;
+            parsed.item.url = Some(StoryLink { user: link.user.clone(), id: Some(id) }.url());
+            Some(parsed)
+        })
+        .collect()
 }
 
 /// Downloads an image from Instagram's CDN. Returns its bytes and MIME type.
@@ -232,6 +327,9 @@ pub async fn fetch_post(
     settings: &DownloadSettings,
     url: &str,
 ) -> Result<VideoInfo, String> {
+    if let Some(link) = StoryLink::parse(url) {
+        return fetch_story(app, settings, &link).await;
+    }
     if !is_post_url(url) {
         return Err("INSTAGRAM_UNSUPPORTED".to_string());
     }
@@ -256,6 +354,55 @@ pub async fn fetch_post(
     Ok(VideoInfo {
         title: post_title(&post),
         author: post.channel.or(post.uploader).unwrap_or_default(),
+        thumbnail: first.preview.clone(),
+        duration: first.duration.map(f64::round),
+        source: "instagram".to_string(),
+        formats: vec![],
+        song: None,
+        has_audio: first.has_audio,
+        items,
+    })
+}
+
+async fn fetch_story(
+    app: &AppHandle,
+    settings: &DownloadSettings,
+    link: &StoryLink,
+) -> Result<VideoInfo, String> {
+    // Never works without an account: don't spend a request on it
+    if !has_cookies(settings) {
+        return Err("INSTAGRAM_STORY_NEEDS_COOKIES".to_string());
+    }
+    let url = link.url();
+    let mut args = build_common_args(settings);
+    let plugin_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())
+        .and_then(|dir| install_story_plugin(&dir).map_err(|e| e.to_string()));
+    match plugin_dir {
+        Ok(dir) => args.extend(["--plugin-dirs".to_string(), dir.to_string_lossy().into_owned()]),
+        // Videos still work without it
+        Err(e) => log::warn!("instagram: story photos unavailable — {e}"),
+    }
+    // --no-playlist: a link to one story means that story, not all of them
+    args.extend(["-J", "--ignore-no-formats-error", "--no-playlist", url.as_str()].map(String::from));
+    let args_ref: Vec<&str> = args.iter().map(String::as_str).collect();
+    let output = sidecar::run_sidecar(app, "yt-dlp", &args_ref, None)
+        .await
+        .map_err(map_story_error)?;
+
+    // yt-dlp prints "null" when that story is gone
+    let story: Option<Entry> = serde_json::from_str(output.stdout.trim())
+        .map_err(|e| format!("failed to parse yt-dlp output: {e}"))?;
+    let story = story.ok_or("INSTAGRAM_STORY_UNAVAILABLE")?;
+    let items = load_previews(parse_story_items(&story, link)).await;
+    let first = items.first().ok_or("INSTAGRAM_STORY_UNAVAILABLE")?;
+    log::info!("instagram: {} story item(s)", items.len());
+
+    Ok(VideoInfo {
+        title: format!("Story by {}", link.user),
+        author: link.user.clone(),
         thumbnail: first.preview.clone(),
         duration: first.duration.map(f64::round),
         source: "instagram".to_string(),
@@ -300,7 +447,9 @@ pub async fn download_instagram(
 ) -> Result<String, String> {
     let settings = dl_settings.0.lock().map_err(|e| e.to_string())?.clone();
     validate_url(&url)?;
-    if !is_post_url(&url) {
+    // Stories are downloaded through the link of the item, see MediaItem::url
+    let is_story = matches!(StoryLink::parse(&url), Some(StoryLink { id: Some(_), .. }));
+    if !is_story && !is_post_url(&url) {
         return Err("INSTAGRAM_UNSUPPORTED".to_string());
     }
     let dir = effective_dir(settings.download_dir.as_deref());
@@ -322,9 +471,19 @@ pub async fn download_instagram(
             let ext = if audio_only { "mp3" } else { "mp4" };
             let out = reserve_unique_path(&dir.join(format!("{safe}.{ext}")))?;
             let download = |path: String| {
-                let args = video_args(&url, item, audio_only, get_sidecar_exe("ffmpeg"), &path);
+                let mut args = video_args(&url, item, audio_only, get_sidecar_exe("ffmpeg"), &path);
+                if is_story {
+                    args.insert(0, "--no-playlist".to_string());
+                }
                 let (app, settings) = (&app, &settings);
-                async move { run_with_progress(app, "yt-dlp", args, "downloading", settings).await.map(|_| ()) }
+                async move {
+                    run_with_progress(app, "yt-dlp", args, "downloading", settings).await?;
+                    // yt-dlp succeeds without writing anything when the story has expired since the lookup
+                    if is_story && std::fs::metadata(&path).map_or(0, |m| m.len()) == 0 {
+                        return Err("INSTAGRAM_STORY_UNAVAILABLE".to_string());
+                    }
+                    Ok(())
+                }
             };
             let result = if audio_only {
                 extract_in_temp_dir(&out, download).await
@@ -334,7 +493,7 @@ pub async fn download_instagram(
             if let Err(e) = result {
                 let _ = std::fs::remove_file(&out);
                 log::error!("download_instagram: failed — {e}");
-                return Err(map_error(e));
+                return Err(if is_story { map_story_error(e) } else { map_error(e) });
             }
             out
         }
@@ -414,6 +573,78 @@ mod tests {
         assert_eq!(items[0].item.kind, "video");
         assert!(!items[0].item.has_audio);
         assert_eq!(post_title(&post), "Video by nasa");
+    }
+
+    #[test]
+    fn recognizes_story_links() {
+        let link = |user: &str, id| Some(StoryLink { user: user.to_string(), id });
+        for (url, expected) in [
+            ("https://www.instagram.com/stories/nasa/", link("nasa", None)),
+            (
+                "https://instagram.com/stories/some.user_1/3570766765028588805?utm_source=ig_story_item_share&igsh=x",
+                link("some.user_1", Some(3570766765028588805)),
+            ),
+            ("https://www.instagram.com/stories/highlights/18090946048123978/", None),
+            ("https://www.instagram.com/stories/highlights/", None),
+            ("https://www.instagram.com/stories/", None),
+            ("https://www.instagram.com/stories/nasa/not-an-id/", None),
+            ("https://www.instagram.com/p/abc/", None),
+            ("https://evil.com/stories/nasa/", None),
+        ] {
+            assert_eq!(StoryLink::parse(url), expected, "{url}");
+        }
+        assert_eq!(
+            StoryLink::parse("https://instagram.com/stories/nasa/12?igsh=x").unwrap().url(),
+            "https://www.instagram.com/stories/nasa/12/"
+        );
+    }
+
+    #[test]
+    fn decodes_shortcodes() {
+        // Pair produced by yt-dlp
+        assert_eq!(shortcode_to_id("DGN6XQ9TL0F"), Some(3570766765028588805));
+        assert_eq!(shortcode_to_id("not valid"), None);
+        assert_eq!(shortcode_to_id(&"_".repeat(20)), None);
+    }
+
+    #[test]
+    fn parses_stories_with_a_link_for_each_item() {
+        let story = entry(&format!(
+            r#"{{"title":"Story by nasa","entries":[
+                {{"id":"DGN6XQ9TL0F","formats":[{{"format_id":"photo","acodec":"none"}}],{THUMBS}}},
+                {{"id":"DGN6XQ9TL0G","formats":[{{"format_id":"0"}}],"duration":12.5,{THUMBS}}}]}}"#
+        ));
+        let link = StoryLink::parse("https://www.instagram.com/stories/nasa/").unwrap();
+        let items: Vec<MediaItem> = parse_story_items(&story, &link).into_iter().map(|p| p.item).collect();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].kind, "photo");
+        assert!(items[0].image_url.as_deref().unwrap().ends_with("l.jpg"));
+        assert_eq!(items[0].url.as_deref(), Some("https://www.instagram.com/stories/nasa/3570766765028588805/"));
+        assert_eq!(items[1].kind, "video");
+        assert!(items[1].has_audio);
+        assert_eq!(items[1].url.as_deref(), Some("https://www.instagram.com/stories/nasa/3570766765028588806/"));
+    }
+
+    #[test]
+    fn maps_story_errors() {
+        for err in [
+            "ERROR: [instagram:story] You need to log in to access this content. Use --cookies",
+            "ERROR: [instagram:story] 1: This content is unreachable. Use --cookies",
+            "INSTAGRAM_STORY_UNAVAILABLE",
+        ] {
+            assert_eq!(map_story_error(err.into()), "INSTAGRAM_STORY_UNAVAILABLE");
+        }
+        assert_eq!(map_story_error("ERROR: HTTP Error 429: Too Many Requests".into()), "INSTAGRAM_RATE_LIMITED");
+        assert_eq!(map_story_error("could not find chrome cookies database".into()), "could not find chrome cookies database");
+    }
+
+    #[test]
+    fn installs_the_plugin_where_ytdlp_looks_for_it() {
+        let data_dir = std::env::temp_dir().join(format!("stroygetter_test_{}", uuid::Uuid::new_v4().simple()));
+        let plugin_dir = install_story_plugin(&data_dir).unwrap();
+        let file = plugin_dir.join("stroygetter/yt_dlp_plugins/extractor/instagram_story_photos.py");
+        assert_eq!(std::fs::read_to_string(file).unwrap(), STORY_PLUGIN);
+        std::fs::remove_dir_all(data_dir).unwrap();
     }
 
     #[test]

@@ -12,6 +12,6 @@ describe("i18n", () => {
   it("contains getterInput.placeholder in French", () => {
     i18n.changeLanguage("fr-FR");
     const val = i18n.t("getterInput.placeholder");
-    expect(val).toContain("URL");
+    expect(val).toContain("Collez un lien");
   });
 });

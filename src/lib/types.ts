@@ -7,6 +7,8 @@ export interface FormatEntry {
 export interface MediaItem {
   /** 1-based position in the post. */
   index: number;
+  /** Stories only: the item's own link, used to download it. */
+  url?: string | null;
   kind: "photo" | "video";
   imageUrl?: string | null;
   /** data: URL */
