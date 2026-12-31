@@ -89,7 +89,7 @@ gh attestation verify <downloaded-file> --repo DestroyCom/Stroygetter-Native
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org) 20+
+- [Node.js](https://nodejs.org) 26+ (LTS)
 - [Rust](https://rustup.rs) stable
 - Sidecar binaries in `src-tauri/binaries/` (see below)
 
