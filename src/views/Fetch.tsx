@@ -18,14 +18,8 @@ import {
 } from "@/lib/commands";
 import { resolveLibraryReadyMetadata, resolveSoundcloudMetadata } from "@/lib/metadata";
 import { getErrorMessage } from "@/lib/error-message";
+import { isSoundcloudUrl, soundcloudErrorKey, soundcloudErrorReason } from "@/lib/soundcloud";
 import type { DownloadFormat, VideoInfo } from "@/lib/types";
-
-/** Error codes returned by the Rust backend (src-tauri/src/soundcloud.rs) */
-const SOUNDCLOUD_ERRORS: Record<string, string> = {
-	SOUNDCLOUD_NOT_TRACK: "videoSelect.errorSoundcloudNotTrack",
-	SOUNDCLOUD_PROTECTED: "videoSelect.errorSoundcloudProtected",
-	SOUNDCLOUD_NOT_FOUND: "videoSelect.errorSoundcloudNotFound",
-};
 
 export function Fetch() {
 	const [searchParams] = useSearchParams();
@@ -57,7 +51,14 @@ export function Fetch() {
 			.then(setInfo)
 			.catch((e: unknown) => {
 				const message = e instanceof Error ? e.message : String(e);
-				const key = SOUNDCLOUD_ERRORS[message];
+				const key = soundcloudErrorKey(e);
+				if (isSoundcloudUrl(url)) {
+					trackEvent("error_displayed", {
+						type: "video_load_error",
+						source: "soundcloud",
+						message: soundcloudErrorReason(e),
+					});
+				}
 				setFetchError(key ? t(key) : message);
 			})
 			.finally(() => {
@@ -189,7 +190,11 @@ export function Fetch() {
 			toast.success(t("toast.downloadComplete", "Téléchargement terminé"));
 		} catch (e: unknown) {
 			const errorMsg = getErrorMessage(e, t("videoSelect.errorDownload"));
-			trackEvent("download_failed", { source, format });
+			trackEvent("download_failed", {
+				source,
+				format,
+				...(source === "soundcloud" && { reason: soundcloudErrorReason(e) }),
+			});
 			setDownloadError(errorMsg);
 		} finally {
 			setIsDownloading(false);

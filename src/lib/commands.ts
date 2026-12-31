@@ -3,17 +3,24 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { DownloadSettings } from "./settings";
 import { loadDownloadSettings } from "./settings";
+import { isSoundcloudUrl, soundcloudErrorKey } from "./soundcloud";
 import type { AudioMetadata, DownloadProgress, DownloadRecord, VideoInfo, WriteMetadataArgs } from "./types";
 
-function captureIfEnabled(err: unknown, context?: Record<string, unknown>): void {
+function captureIfEnabled(err: unknown, tags: Record<string, string>): void {
   if (!loadDownloadSettings().errorReportingEnabled) return;
   if (!import.meta.env.VITE_GLITCHTIP_DSN) return;
-  Sentry.captureException(err, context ? { extra: context } : undefined);
+  // Expected refusals (playlist link, subscriber-only track…): not worth an error report
+  if (soundcloudErrorKey(err)) return;
+  Sentry.captureException(err, { tags });
 }
+
+/** Tells SoundCloud failures apart in the commands it shares with the other sources. */
+const sourceTag = (url: string): Record<string, string> =>
+  isSoundcloudUrl(url) ? { source: "soundcloud" } : {};
 
 export const fetchVideoInfo = (url: string): Promise<VideoInfo> =>
   invoke<VideoInfo>("fetch_video_info", { url }).catch((e) => {
-    captureIfEnabled(e, { command: "fetch_video_info" });
+    captureIfEnabled(e, { command: "fetch_video_info", ...sourceTag(url) });
     throw e;
   });
 
@@ -41,7 +48,7 @@ export const downloadAudio = (
   url: string, title: string, author: string, thumbnail?: string, format: "mp3" | "wav" = "mp3"
 ): Promise<string> =>
   invoke<string>("download_audio", { url, title, author, thumbnail, format }).catch((e) => {
-    captureIfEnabled(e, { command: "download_audio" });
+    captureIfEnabled(e, { command: "download_audio", ...sourceTag(url) });
     throw e;
   });
 
@@ -83,7 +90,7 @@ export const downloadLibraryReady = (params: {
     lyricsLrc: params.lyricsLrc,
     thumbnail: params.thumbnail,
   }).catch((e) => {
-    captureIfEnabled(e, { command: "download_library_ready" });
+    captureIfEnabled(e, { command: "download_library_ready", ...sourceTag(params.url) });
     throw e;
   });
 

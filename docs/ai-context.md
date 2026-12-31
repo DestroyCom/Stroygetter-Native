@@ -285,13 +285,13 @@ make lint      # tsc --noEmit
 - `trackPageView()` — appelle `window.umami?.track()` sans arg (capte la route courante)
 - `trackAppStarted()` — async, envoie `app_started` avec version/os/locale
 
-Events trackés : `app_started`, navigation (`page_view`), `download_started/completed/failed`, `metadata_opened_from`, `metadata_saved`, `itunes_cover_searched/selected`, `language_changed`, `analytics_toggled`, `error_reporting_toggled`, `cookies_toggled`.
+Events trackés : `app_started`, navigation (`page_view`), `download_started/completed/failed`, `error_displayed` (a SoundCloud link that fails to load: `message` = error code or `UNKNOWN`, never the raw error), `metadata_opened_from`, `metadata_saved`, `itunes_cover_searched/selected`, `language_changed`, `analytics_toggled`, `error_reporting_toggled`, `cookies_toggled`.
 
 Config : `VITE_UMAMI_WEBSITE_ID` (Vite env var). Désactivable via toggle Settings → `analyticsEnabled` dans localStorage.
 
 ### Error Reporting (GlitchTip)
 
-**Frontend** : `@sentry/react` initialisé dans `src/main.tsx` si `VITE_GLITCHTIP_DSN` défini. `<Sentry.ErrorBoundary>` wraps `<App>`. Chaque invoke() dans `commands.ts` appelle `captureIfEnabled()` dans son `.catch()`.
+**Frontend** : `@sentry/react` initialisé dans `src/main.tsx` si `VITE_GLITCHTIP_DSN` défini. `<Sentry.ErrorBoundary>` wraps `<App>`. Chaque invoke() dans `commands.ts` appelle `captureIfEnabled()` dans son `.catch()`. SoundCloud refusals (`src/lib/soundcloud.ts`) are not reported; real SoundCloud failures are tagged `source: soundcloud`.
 
 **Rust** : crate `sentry 0.34` dans `Cargo.toml`. `init_sentry()` dans `lib.rs` utilise `option_env!("GLITCHTIP_DSN")` (évalué à la compilation). Installe automatiquement un panic hook.
 
