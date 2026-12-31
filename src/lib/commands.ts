@@ -3,11 +3,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { DownloadSettings } from "./settings";
 import { loadDownloadSettings } from "./settings";
+import { getInstagramErrorKey } from "./error-message";
 import type { AudioMetadata, DownloadProgress, DownloadRecord, VideoInfo, WriteMetadataArgs } from "./types";
 
 function captureIfEnabled(err: unknown, context?: Record<string, unknown>): void {
   if (!loadDownloadSettings().errorReportingEnabled) return;
   if (!import.meta.env.VITE_GLITCHTIP_DSN) return;
+  // Private post, unsupported link or rate limit: not bugs, Umami counts them
+  if (getInstagramErrorKey(err)) return;
   Sentry.captureException(err, context ? { extra: context } : undefined);
 }
 
@@ -65,7 +68,7 @@ export const downloadInstagram = (
   url: string, item: number, kind: "video" | "audio" | "photo", title: string, author: string, imageUrl?: string | null
 ): Promise<string> =>
   invoke<string>("download_instagram", { url, item, kind, imageUrl, title, author }).catch((e) => {
-    captureIfEnabled(e, { command: "download_instagram" });
+    captureIfEnabled(e, { command: "download_instagram", kind });
     throw e;
   });
 

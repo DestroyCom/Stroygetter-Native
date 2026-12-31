@@ -58,6 +58,14 @@ export function Fetch() {
 			.then(setInfo)
 			.catch((e: unknown) => {
 				const key = getInstagramErrorKey(e);
+				// Codes only: raw errors can contain the URL
+				if (key) {
+					trackEvent("error_displayed", {
+						type: "video_load_error",
+						source: "instagram",
+						message: String(e),
+					});
+				}
 				setFetchError(key ? t(key) : e instanceof Error ? e.message : String(e));
 			})
 			.finally(() => {
@@ -210,10 +218,14 @@ export function Fetch() {
 			toast.success(t("toast.downloadComplete", "Téléchargement terminé"));
 		} catch (e: unknown) {
 			const key = getInstagramErrorKey(e);
+			trackEvent("download_failed", {
+				source,
+				format,
+				...(key && { reason: String(e) }),
+			});
 			const errorMsg = key
 				? t(key)
 				: getErrorMessage(e, t("videoSelect.errorDownload"));
-			trackEvent("download_failed", { source, format });
 			setDownloadError(errorMsg);
 		} finally {
 			setIsDownloading(false);
