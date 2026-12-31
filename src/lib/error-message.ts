@@ -68,3 +68,16 @@ export function getSourceError(error: unknown): { key: string; source: string } 
   }
   return null;
 }
+
+/**
+ * Short code for analytics, never the raw message: it can hold post IDs and local paths.
+ * `videoSelect.errorMediaPrivate` gives `MEDIA_PRIVATE`, the code the website reports.
+ */
+export function getErrorReason(error: unknown): string {
+  const key = getSourceError(error)?.key;
+  if (!key) return "UNKNOWN";
+  return key
+    .replace(/^videoSelect\.error/, "")
+    .replace(/\B[A-Z]/g, "_$&")
+    .toUpperCase();
+}
