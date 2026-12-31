@@ -221,14 +221,19 @@
     "formatTwitterVideoSub": "MP4 · jusqu'à la qualité source",
     "formatTwitterAudio": "Audio MP3",
     "formatTwitterAudioSub": "MP3 · 192 kbps",
-    "errorTwitterNoVideo": "Aucune vidéo trouvée dans ce post. Il ne contient peut-être que des photos ou du texte, ou X masque sa vidéo aux visiteurs non connectés.",
-    "errorTwitterUnsupportedUrl": "Ce lien X n'est pas un post. Collez le lien d'un post qui contient une vidéo (x.com/…/status/…).",
+    "errorTwitterNoVideo": "Aucune vidéo ni photo trouvée dans ce post. Il ne contient peut-être que du texte, ou X masque ses médias aux visiteurs non connectés.",
+    "errorTwitterUnsupportedUrl": "Ce lien X n'est pas un post. Collez le lien d'un post qui contient une vidéo ou des photos (x.com/…/status/…).",
     "eduCardTwitch1Title": "C'est quoi un clip Twitch ?",
     "eduCardTwitch1Desc": "Les clips sont de courts extraits (60s max) que n'importe qui peut créer depuis un live ou un VOD. Ils sont hébergés par Twitch et accessibles tant que le streamer les conserve.",
     "eduCardTwitch2Title": "Le sélecteur de qualité",
     "eduCardTwitch2Desc": "Les clips Twitch proposent plusieurs résolutions. La qualité source correspond à la qualité originale du stream, généralement 1080p60. Choisissez la plus haute que votre appareil peut gérer.",
     "eduCardTwitch3Title": "Audio uniquement",
-    "eduCardTwitch3Desc": "L'export MP3 supprime la piste vidéo et exporte le son du stream en 192 kbps — pratique pour les podcasts, streams musicaux ou écouter en déplacement."
+    "eduCardTwitch3Desc": "L'export MP3 supprime la piste vidéo et exporte le son du stream en 192 kbps — pratique pour les podcasts, streams musicaux ou écouter en déplacement.",
+    "downloadItemPhoto": "Photo {{n}}",
+    "downloadItemVideo": "Vidéo {{n}}",
+    "itemCount_one": "{{count}} élément",
+    "itemCount_many": "{{count}} éléments",
+    "itemCount_other": "{{count}} éléments"
   },
   "footer": {
     "tagline": "Téléchargeur YouTube & TikTok open-source et gratuit. Sans inscription, sans pub, sans installation. Téléchargez du MP4 ou MP3 directement dans votre navigateur.",

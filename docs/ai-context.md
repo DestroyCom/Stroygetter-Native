@@ -37,7 +37,7 @@ via un installeur natif Windows / macOS / Linux.
 - YouTube : vidéo (multi-qualité) + audio seul
 - TikTok : vidéo (avec et sans watermark) + audio
 - **Twitch : clips uniquement** (VODs désactivés) — inclus contrairement à la spec initiale
-- **X (Twitter)**: videos and GIFs of public posts, MP4 or MP3 (added after MVP 1)
+- **X (Twitter)**: videos, photos and GIFs of public posts, MP4 or MP3 (added after MVP 1)
 - Cache local SQLite (éviter de re-télécharger)
 - Plateformes : Windows, macOS (Apple Silicon), Linux
 
@@ -74,7 +74,7 @@ src-tauri/
     sidecar.rs     runner sidecar async
     commands/
       info.rs      fetch_video_info (yt-dlp --dump-json)
-      download.rs  download_video, download_audio, download_tiktok, download_twitch, download_twitter
+      download.rs  download_video, download_audio, download_tiktok, download_twitch, download_twitter, download_twitter_media
       library_ready.rs  download_library_ready (pipeline yt-dlp → ffmpeg)
     lib.rs         builder Tauri, tous les commands enregistrés
     main.rs        point d'entrée
@@ -98,7 +98,8 @@ Frontend (React/Vite)
   └─ invoke("download_audio", { url, title, author, thumbnail, format })   ← format: "mp3" (défaut) | "wav" (PCM 16-bit · 44.1 kHz)
   └─ invoke("download_tiktok", { url, itag, title })
   └─ invoke("download_twitch", { url, title })
-  └─ invoke("download_twitter", { url, formatId, title, author, thumbnail })   ← formatId "audio" = MP3
+  └─ invoke("download_twitter", { url, formatId, title, author, thumbnail })   ← formatId "audio" = MP3, "best" = no quality picker
+  └─ invoke("download_twitter_media", { url, fileUrl, title, author, thumbnail })   ← photo or GIF of a post, straight from X's CDN
        └─ src-tauri/src/commands/download.rs
 
   └─ invoke("download_library_ready", { url, title })
@@ -145,6 +146,11 @@ X (Twitter) lives in `src-tauri/src/twitter.rs`: canonical URL, format list and 
 Always call yt-dlp with `twitter::build_args()`: `--use-extractors twitter` stops it from following links
 found in a post. X hides protected and age-restricted posts from logged-out users; the browser cookies
 setting is what gives access to them.
+
+Photos: yt-dlp ignores them, so `twitter::fetch_photo_post()` first asks the endpoint behind X's embedded
+posts (no account, no cookies). A post with at least one photo fills `VideoInfo.items` and opens in
+`PostItems`, videos included. If that lookup fails, yt-dlp still handles the videos, and GlitchTip gets the
+error when no video is found either.
 
 ### 2. Métadonnées
 

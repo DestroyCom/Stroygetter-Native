@@ -4,6 +4,18 @@ export interface FormatEntry {
   qualityLabel?: string;
 }
 
+/** One photo or video of a post that holds several. */
+export interface MediaItem {
+  /** 1-based position in the post. */
+  index: number;
+  kind: "photo" | "video";
+  preview?: string | null;
+  /** Photos and GIFs: the file itself. */
+  fileUrl?: string | null;
+  /** Videos: link to download. */
+  videoUrl?: string | null;
+}
+
 export interface VideoInfo {
   title: string;
   author: string;
@@ -13,6 +25,8 @@ export interface VideoInfo {
   formats: FormatEntry[];
   /** false = silent source (GIFs on X) */
   hasAudio: boolean;
+  /** Posts with photos (X only). Empty = single video, described by `formats`. */
+  items: MediaItem[];
 }
 
 export interface DownloadRecord {
@@ -37,7 +51,8 @@ export type DownloadFormat =
   | "twitch-video"
   | "twitch-audio"
   | "twitter-video"
-  | "twitter-audio";
+  | "twitter-audio"
+  | "twitter-photo";
 
 export interface DownloadProgress {
   phase: "downloading" | "fetching_cover" | "embedding";

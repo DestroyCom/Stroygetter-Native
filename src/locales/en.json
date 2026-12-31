@@ -221,14 +221,18 @@
     "formatTwitterVideoSub": "MP4 · up to source quality",
     "formatTwitterAudio": "Audio MP3",
     "formatTwitterAudioSub": "MP3 · 192 kbps",
-    "errorTwitterNoVideo": "No video found in this post. It may only contain photos or text, or X may be hiding its video from logged-out visitors.",
-    "errorTwitterUnsupportedUrl": "This X link isn't a post. Paste the link of a post that contains a video (x.com/…/status/…).",
+    "errorTwitterNoVideo": "No video or photo found in this post. It may only contain text, or X may be hiding its media from logged-out visitors.",
+    "errorTwitterUnsupportedUrl": "This X link isn't a post. Paste the link of a post that contains a video or photos (x.com/…/status/…).",
     "eduCardTwitch1Title": "What is a Twitch clip?",
     "eduCardTwitch1Desc": "Clips are short highlights (up to 60s) that anyone can create from a live stream or VOD. They're hosted by Twitch and available as long as the streamer keeps them.",
     "eduCardTwitch2Title": "Quality picker explained",
     "eduCardTwitch2Desc": "Twitch clips offer multiple resolutions. Source quality matches the original broadcast, typically 1080p60. Pick the highest your device can handle.",
     "eduCardTwitch3Title": "Audio only",
-    "eduCardTwitch3Desc": "Audio MP3 strips the video track and exports the stream audio as a 192 kbps MP3 — useful for podcasts, music streams, or just listening on the go."
+    "eduCardTwitch3Desc": "Audio MP3 strips the video track and exports the stream audio as a 192 kbps MP3 — useful for podcasts, music streams, or just listening on the go.",
+    "downloadItemPhoto": "Photo {{n}}",
+    "downloadItemVideo": "Video {{n}}",
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items"
   },
   "footer": {
     "tagline": "Free, open-source YouTube & TikTok downloader. No signup, no ads, no installs. Download MP4 video or MP3 audio directly from your browser.",

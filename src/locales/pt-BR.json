@@ -221,14 +221,19 @@
     "formatTwitterVideoSub": "MP4 · até a qualidade fonte",
     "formatTwitterAudio": "Áudio MP3",
     "formatTwitterAudioSub": "MP3 · 192 kbps",
-    "errorTwitterNoVideo": "Nenhum vídeo encontrado neste post. Ele pode conter apenas fotos ou texto, ou o X pode estar ocultando o vídeo de visitantes não conectados.",
-    "errorTwitterUnsupportedUrl": "Este link do X não é um post. Cole o link de um post que contenha um vídeo (x.com/…/status/…).",
+    "errorTwitterNoVideo": "Nenhum vídeo ou foto encontrado neste post. Ele pode conter apenas texto, ou o X pode estar ocultando a mídia de visitantes não conectados.",
+    "errorTwitterUnsupportedUrl": "Este link do X não é um post. Cole o link de um post que contenha um vídeo ou fotos (x.com/…/status/…).",
     "eduCardTwitch1Title": "O que é um clip do Twitch?",
     "eduCardTwitch1Desc": "Clips são destaques curtos (até 60s) que qualquer pessoa pode criar a partir de uma live ou VOD. Ficam hospedados no Twitch enquanto o streamer os mantiver.",
     "eduCardTwitch2Title": "O seletor de qualidade",
     "eduCardTwitch2Desc": "Clips do Twitch oferecem múltiplas resoluções. A qualidade fonte corresponde à qualidade original do stream, normalmente 1080p60. Escolha a mais alta que seu dispositivo suporta.",
     "eduCardTwitch3Title": "Somente áudio",
-    "eduCardTwitch3Desc": "O export MP3 remove a faixa de vídeo e exporta o áudio do stream a 192 kbps — útil para podcasts, streams de música ou ouvir em movimento."
+    "eduCardTwitch3Desc": "O export MP3 remove a faixa de vídeo e exporta o áudio do stream a 192 kbps — útil para podcasts, streams de música ou ouvir em movimento.",
+    "downloadItemPhoto": "Foto {{n}}",
+    "downloadItemVideo": "Vídeo {{n}}",
+    "itemCount_one": "{{count}} item",
+    "itemCount_many": "{{count}} itens",
+    "itemCount_other": "{{count}} itens"
   },
   "footer": {
     "tagline": "Ferramenta open source e gratuita para baixar do YouTube & TikTok. Sem cadastro, sem anúncios, sem instalações. Baixe vídeos em MP4 ou áudio em MP3 direto no navegador.",
