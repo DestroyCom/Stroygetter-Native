@@ -19,6 +19,11 @@ describe("getErrorMessage", () => {
     expect(getErrorMessage("123456", "Download failed", 5)).toBe("1234…");
   });
 
+  it("keeps the error when long warnings come first", () => {
+    const raw = `process exited with error: WARNING: ${"x".repeat(400)}\nERROR: [youtube] a: Video unavailable\n`;
+    expect(getErrorMessage(raw, "Download failed")).toBe("ERROR: [youtube] a: Video unavailable");
+  });
+
   it("uses the fallback for empty or unknown errors", () => {
     expect(getErrorMessage("  ", "Download failed")).toBe("Download failed");
     expect(getErrorMessage({ reason: "unknown" }, "Download failed")).toBe("Download failed");
@@ -39,6 +44,8 @@ describe("getSourceError", () => {
     ["ERROR: [TikTok] 1: You do not have permission to view this post. Log into an account", "errorMediaPrivate", "TikTok"],
     ["ERROR: [vm.tiktok] 1: HTTP Error 404: Not Found", "errorMediaUnavailable", "TikTok"],
     ["ERROR: [twitch:clips] Slug: This clip is no longer available", "errorMediaUnavailable", "Twitch"],
+    ["ERROR: [twitch:vod] v1: Video v1 does not exist", "errorMediaUnavailable", "Twitch"],
+    ["ERROR: [twitch:vod] v1: You must be logged into an account that has access to this subscriber-only content", "errorMediaPrivate", "Twitch"],
   ])("%s", (line, key, source) => {
     expect(getSourceError(tauri(line))).toEqual({ key: `videoSelect.${key}`, source });
   });
