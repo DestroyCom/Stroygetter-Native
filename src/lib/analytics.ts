@@ -41,3 +41,21 @@ export async function trackAppStarted(): Promise<void> {
   const locale = localStorage.getItem("stroygetter-lang") ?? navigator.language;
   trackEvent("app_started", { version, os: detectOs(), locale });
 }
+
+const SOURCE_HOSTS: Array<[RegExp, string]> = [
+  [/(^|\.)(youtube\.com|youtu\.be)$/, "youtube"],
+  [/(^|\.)tiktok\.com$/, "tiktok"],
+  [/(^|\.)twitch\.tv$/, "twitch"],
+  [/(^|\.)(x|twitter)\.com$/, "twitter"],
+  [/(^|\.)soundcloud\.com$/, "soundcloud"],
+];
+
+/** Source name for a link that could not be loaded: the link itself is never reported. */
+export function sourceFromUrl(url: string): string {
+  try {
+    const { hostname } = new URL(url);
+    return SOURCE_HOSTS.find(([pattern]) => pattern.test(hostname))?.[1] ?? "unknown";
+  } catch {
+    return "unknown";
+  }
+}

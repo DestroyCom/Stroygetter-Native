@@ -68,7 +68,6 @@ pub fn build_common_args(settings: &DownloadSettings) -> Vec<String> {
     args
 }
 
-/// Extra args for YouTube only: spoofed headers + JS runtime for challenge solving.
 /// Source-specific args of the audio-only commands. The YouTube headers must not reach SoundCloud.
 pub fn build_audio_source_args(url: &str) -> Vec<String> {
     if crate::soundcloud::is_soundcloud_url(url) {
@@ -78,6 +77,7 @@ pub fn build_audio_source_args(url: &str) -> Vec<String> {
     }
 }
 
+/// Extra args for YouTube only: spoofed headers + JS runtime for challenge solving.
 pub fn build_youtube_args() -> Vec<String> {
     let mut args = vec![
         "--add-header".to_string(), "referer:youtube.com".to_string(),

@@ -37,6 +37,11 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
     { id: "twitch-audio", label: t("videoSelect.formatTwitchAudio"), sub: t("videoSelect.formatTwitchAudioSub"), Icon: Music },
   ];
 
+  const TWITTER_TABS: TabDef[] = [
+    { id: "twitter-video", label: t("videoSelect.formatTwitterVideo"), sub: t("videoSelect.formatTwitterVideoSub"), Icon: Film },
+    { id: "twitter-audio", label: t("videoSelect.formatTwitterAudio"), sub: t("videoSelect.formatTwitterAudioSub"), Icon: Music },
+  ];
+
   // SoundCloud is audio only: same outputs as YouTube, minus the video
   const SOUNDCLOUD_TABS = YOUTUBE_TABS.filter((tab) => tab.id !== "mp4");
 
@@ -45,9 +50,10 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
     tiktok: TIKTOK_TABS,
     twitch: TWITCH_TABS,
     soundcloud: SOUNDCLOUD_TABS,
+    twitter: TWITTER_TABS.filter((tab) => tab.id !== "twitter-audio" || info.hasAudio),
     unknown: YOUTUBE_TABS,
   }[info.source];
-  const defaultFmt: DownloadFormat = info.source === "tiktok" ? "tiktok-no-watermark" : info.source === "twitch" ? "twitch-video" : "library-ready";
+  const defaultFmt: DownloadFormat = info.source === "tiktok" ? "tiktok-no-watermark" : info.source === "twitch" ? "twitch-video" : info.source === "twitter" ? "twitter-video" : "library-ready";
 
   const [fmt, setFmt] = useState<DownloadFormat>(defaultFmt);
   const [selectedQuality, setSelectedQuality] = useState<string>(info.formats[0]?.itag ?? info.formats[0]?.formatId ?? "");
@@ -133,8 +139,8 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
             </Select>
           )}
 
-          {/* Quality selector — Twitch */}
-          {fmt === "twitch-video" && info.formats.length > 0 && (
+          {/* Quality selector — Twitch / X */}
+          {(fmt === "twitch-video" || fmt === "twitter-video") && info.formats.length > 0 && (
             <Select value={selectedQuality} onValueChange={setSelectedQuality} disabled={isDownloading}>
               <SelectTrigger className="w-full border-white/10 bg-stroy-950 text-white">
                 <SelectValue placeholder={t("videoSelect.selectQuality")} />

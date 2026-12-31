@@ -6,19 +6,19 @@ import { toast } from "sonner";
 import { GetterInput } from "@/components/custom/GetterInput";
 import { VideoLoading } from "@/components/custom/VideoLoading";
 import { VideoSelect } from "@/components/custom/VideoSelect";
-import { trackEvent } from "@/lib/analytics";
+import { sourceFromUrl, trackEvent } from "@/lib/analytics";
 import {
 	downloadAudio,
 	downloadLibraryReady,
 	downloadTiktok,
 	downloadTwitch,
+	downloadTwitter,
 	downloadVideo,
 	fetchVideoInfo,
 	onDownloadProgress,
 } from "@/lib/commands";
 import { resolveLibraryReadyMetadata, resolveSoundcloudMetadata } from "@/lib/metadata";
-import { getErrorMessage } from "@/lib/error-message";
-import { isSoundcloudUrl, soundcloudErrorKey, soundcloudErrorReason } from "@/lib/soundcloud";
+import { getErrorMessage, getErrorReason, getSourceError } from "@/lib/error-message";
 import type { DownloadFormat, VideoInfo } from "@/lib/types";
 
 export function Fetch() {
@@ -50,16 +50,17 @@ export function Fetch() {
 		fetchVideoInfo(url)
 			.then(setInfo)
 			.catch((e: unknown) => {
-				const message = e instanceof Error ? e.message : String(e);
-				const key = soundcloudErrorKey(e);
-				if (isSoundcloudUrl(url)) {
-					trackEvent("error_displayed", {
-						type: "video_load_error",
-						source: "soundcloud",
-						message: soundcloudErrorReason(e),
-					});
-				}
-				setFetchError(key ? t(key) : message);
+				trackEvent("error_displayed", {
+					type: "video_load_error",
+					source: sourceFromUrl(url),
+					message: getErrorReason(e),
+				});
+				const known = getSourceError(e);
+				setFetchError(
+					known
+						? t(known.key, { source: known.source })
+						: getErrorMessage(e, t("videoSelect.errorFetch")),
+				);
 			})
 			.finally(() => {
 				setIsLoading(false);
@@ -93,7 +94,7 @@ export function Fetch() {
 
 		const source = info.source;
 		const format: "video" | "audio" | "library_ready" =
-			fmt === "mp3" || fmt === "wav" || fmt === "tiktok-audio" || fmt === "twitch-audio"
+			fmt === "mp3" || fmt === "wav" || fmt === "tiktok-audio" || fmt === "twitch-audio" || fmt === "twitter-audio"
 				? "audio"
 				: fmt === "library-ready"
 					? "library_ready"
@@ -158,6 +159,14 @@ export function Fetch() {
 					info.author,
 					info.thumbnail,
 				);
+			} else if (fmt === "twitter-video" || fmt === "twitter-audio") {
+				await downloadTwitter(
+					url,
+					fmt === "twitter-audio" ? "audio" : quality,
+					info.title,
+					info.author,
+					info.thumbnail,
+				);
 			} else if (fmt === "library-ready") {
 				const videoId =
 					url.match(/[?&]v=([^&]+)/)?.[1] ??
@@ -189,12 +198,11 @@ export function Fetch() {
 			window.dispatchEvent(new Event("download-complete"));
 			toast.success(t("toast.downloadComplete", "Téléchargement terminé"));
 		} catch (e: unknown) {
-			const errorMsg = getErrorMessage(e, t("videoSelect.errorDownload"));
-			trackEvent("download_failed", {
-				source,
-				format,
-				...(source === "soundcloud" && { reason: soundcloudErrorReason(e) }),
-			});
+			const known = getSourceError(e);
+			const errorMsg = known
+				? t(known.key, { source: known.source })
+				: getErrorMessage(e, t("videoSelect.errorDownload"));
+			trackEvent("download_failed", { source, format, reason: getErrorReason(e) });
 			setDownloadError(errorMsg);
 		} finally {
 			setIsDownloading(false);

@@ -8,7 +8,7 @@
 ## Qu'est-ce que ce projet ?
 
 `stroygetter-native` est une application desktop/mobile **Tauri v2** basée sur StroyGetter, le
-downloader web (YouTube + TikTok + Twitch) disponible sur [stroygetter.fr](https://stroygetter.fr). Page de téléchargement de l'app : [stroygetter.fr/app](https://stroygetter.fr/app).
+downloader web (YouTube + TikTok + Twitch + X) disponible sur [stroygetter.fr](https://stroygetter.fr). Page de téléchargement de l'app : [stroygetter.fr/app](https://stroygetter.fr/app).
 
 L'objectif : permettre aux utilisateurs de télécharger des vidéos **sans dépendre du serveur**,
 via un installeur natif Windows / macOS / Linux.
@@ -37,6 +37,7 @@ via un installeur natif Windows / macOS / Linux.
 - YouTube : vidéo (multi-qualité) + audio seul
 - TikTok : vidéo (avec et sans watermark) + audio
 - **Twitch : clips uniquement** (VODs désactivés) — inclus contrairement à la spec initiale
+- **X (Twitter)**: videos and GIFs of public posts, MP4 or MP3 (added after MVP 1)
 - **SoundCloud** (added after MVP 1): single tracks only (no playlists), MP3 / WAV / Library Ready. Tags come from SoundCloud itself; lookups only add the album (exact match) and lyrics. "Preview" formats (30 s extracts of Go+ tracks) are refused, never saved. See `src-tauri/src/soundcloud.rs`
 - Cache local SQLite (éviter de re-télécharger)
 - Plateformes : Windows, macOS (Apple Silicon), Linux
@@ -75,7 +76,7 @@ src-tauri/
     soundcloud.rs  SoundCloud URL parsing, yt-dlp args, error codes
     commands/
       info.rs      fetch_video_info (yt-dlp --dump-json)
-      download.rs  download_video, download_audio, download_tiktok, download_twitch
+      download.rs  download_video, download_audio, download_tiktok, download_twitch, download_twitter
       library_ready.rs  download_library_ready (pipeline yt-dlp → ffmpeg)
     lib.rs         builder Tauri, tous les commands enregistrés
     main.rs        point d'entrée
@@ -99,6 +100,7 @@ Frontend (React/Vite)
   └─ invoke("download_audio", { url, title, author, thumbnail, format })   ← format: "mp3" (défaut) | "wav" (PCM 16-bit · 44.1 kHz)
   └─ invoke("download_tiktok", { url, itag, title })
   └─ invoke("download_twitch", { url, title })
+  └─ invoke("download_twitter", { url, formatId, title, author, thumbnail })   ← formatId "audio" = MP3
        └─ src-tauri/src/commands/download.rs
 
   └─ invoke("download_library_ready", { url, title })
@@ -136,15 +138,21 @@ TikTok   : https://www.tiktok.com/@user/(video|photo)/ID
            https://vm.tiktok.com/XXXX/
            https://www.tiktok.com/t/XXXX/
 Twitch   : https://www.twitch.tv/videos/ID  (clips, pas VODs)
+X        : https://x.com/user/status/ID[/video/N] (also twitter.com, mobile hosts, /i/status/)
 SoundCloud : https://soundcloud.com/user/track[/s-TOKEN]
              https://on.soundcloud.com/XXXX
 ```
 
-Fonction `detectSource(url)` → retourne `"youtube" | "tiktok" | "twitch" | "soundcloud" | null`.
+Fonction `detectSource(url)` → retourne `"youtube" | "tiktok" | "twitch" | "twitter" | "soundcloud" | null`.
+
+X (Twitter) lives in `src-tauri/src/twitter.rs`: canonical URL, format list and yt-dlp args.
+Always call yt-dlp with `twitter::build_args()`: `--use-extractors twitter` stops it from following links
+found in a post. X hides protected and age-restricted posts from logged-out users; the browser cookies
+setting is what gives access to them.
 
 ### 2. Métadonnées
 
-**yt-dlp --dump-json** est utilisé pour YouTube, TikTok et Twitch.
+**yt-dlp --dump-json** est utilisé pour YouTube, TikTok, Twitch, X et SoundCloud.
 
 Commande spawned :
 
@@ -176,7 +184,19 @@ Formats fixes (pas de sélection dynamique) :
 // itag 303 = audio MP3
 ```
 
-### 5. Sanitize filename
+### 4 bis. TikTok / Twitch / X: cache and errors
+
+- `InfoCache` (`info.rs`): TikTok / Twitch / X metadata kept 10 min in memory, so reopening a link does not run yt-dlp again.
+- Twitch formats: best landscape format first (the UI selects the first entry), portrait versions last.
+- `getSourceError` (`src/lib/error-message.ts`): translates the yt-dlp errors a user can act on (private post, deleted post, blocked IP). Same patterns as `lib/media-errors.ts` in the web repo.
+
+### 5. Extraction audio
+
+yt-dlp extrait l'audio (`-x`) dans un dossier temporaire, puis le fichier est copié dans le dossier de
+téléchargement (`extract_in_temp_dir`). Ne pas donner à yt-dlp un chemin du dossier de téléchargement :
+il passe par un `<titre>.mp4` intermédiaire qu'il supprime, et effaçait la vidéo du même titre.
+
+### 6. Sanitize filename
 
 Logique implémentée en Rust :
 
@@ -200,7 +220,7 @@ export interface VideoInfo {
   duration: number;
   thumbnail: string;
   formats: DownloadFormat[];
-  source: "youtube" | "tiktok" | "twitch" | "soundcloud";
+  source: "youtube" | "tiktok" | "twitch" | "twitter" | "soundcloud";
 }
 
 export interface DownloadFormat {
@@ -285,13 +305,15 @@ make lint      # tsc --noEmit
 - `trackPageView()` — appelle `window.umami?.track()` sans arg (capte la route courante)
 - `trackAppStarted()` — async, envoie `app_started` avec version/os/locale
 
-Events trackés : `app_started`, navigation (`page_view`), `download_started/completed/failed`, `error_displayed` (a SoundCloud link that fails to load: `message` = error code or `UNKNOWN`, never the raw error), `metadata_opened_from`, `metadata_saved`, `itunes_cover_searched/selected`, `language_changed`, `analytics_toggled`, `error_reporting_toggled`, `cookies_toggled`.
+Events trackés : `app_started`, navigation (`page_view`), `download_started/completed/failed`, `error_displayed`, `metadata_opened_from`, `metadata_saved`, `itunes_cover_searched/selected`, `language_changed`, `analytics_toggled`, `error_reporting_toggled`, `cookies_toggled`.
+
+`download_failed.reason` and `error_displayed.message` are the website's codes (`MEDIA_PRIVATE`, `MEDIA_UNAVAILABLE`, `MEDIA_MISSING_OR_BLOCKED`, `SOURCE_BLOCKED`, SoundCloud's own `SOUNDCLOUD_*`) or `UNKNOWN`, built by `getErrorReason()`. Never send a raw error or a URL. A new source goes in `sourceFromUrl()` (`analytics.ts`) and `getSourceError()` (`error-message.ts`).
 
 Config : `VITE_UMAMI_WEBSITE_ID` (Vite env var). Désactivable via toggle Settings → `analyticsEnabled` dans localStorage.
 
 ### Error Reporting (GlitchTip)
 
-**Frontend** : `@sentry/react` initialisé dans `src/main.tsx` si `VITE_GLITCHTIP_DSN` défini. `<Sentry.ErrorBoundary>` wraps `<App>`. Chaque invoke() dans `commands.ts` appelle `captureIfEnabled()` dans son `.catch()`. SoundCloud refusals (`src/lib/soundcloud.ts`) are not reported; real SoundCloud failures are tagged `source: soundcloud`.
+**Frontend** : `@sentry/react` initialisé dans `src/main.tsx` si `VITE_GLITCHTIP_DSN` défini. `<Sentry.ErrorBoundary>` wraps `<App>`. Chaque invoke() dans `commands.ts` appelle `captureIfEnabled()` dans son `.catch()`. Events are tagged with `command` (and `source` when loading a link or extracting audio). Failures known to `getSourceError()` are not sent: they are not bugs, and Umami counts them.
 
 **Rust** : crate `sentry 0.34` dans `Cargo.toml`. `init_sentry()` dans `lib.rs` utilise `option_env!("GLITCHTIP_DSN")` (évalué à la compilation). Installe automatiquement un panic hook.
 

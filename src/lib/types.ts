@@ -17,8 +17,10 @@ export interface VideoInfo {
   author: string;
   thumbnail?: string;
   duration?: number;
-  source: "youtube" | "tiktok" | "twitch" | "soundcloud" | "unknown";
+  source: "youtube" | "tiktok" | "twitch" | "twitter" | "soundcloud" | "unknown";
   formats: FormatEntry[];
+  /** false = silent source (GIFs on X) */
+  hasAudio: boolean;
   /** SoundCloud only */
   song?: SongInfo;
 }
@@ -43,7 +45,9 @@ export type DownloadFormat =
   | "tiktok-watermark"
   | "tiktok-audio"
   | "twitch-video"
-  | "twitch-audio";
+  | "twitch-audio"
+  | "twitter-video"
+  | "twitter-audio";
 
 export interface DownloadProgress {
   phase: "downloading" | "fetching_cover" | "embedding";

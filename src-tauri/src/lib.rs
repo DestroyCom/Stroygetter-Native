@@ -3,6 +3,7 @@ mod db;
 mod pot;
 mod sidecar;
 mod soundcloud;
+mod twitter;
 
 use commands::settings::DownloadSettingsState;
 use db::DbConn;
@@ -96,6 +97,7 @@ pub fn run() {
                 .app_data_dir()
                 .unwrap_or_else(|_| std::path::PathBuf::from("."));
             let conn = db::open_or_memory(&app_data_dir);
+            app.manage(commands::info::InfoCache::default());
             app.manage(DbConn(std::sync::Mutex::new(conn)));
             app.manage(DownloadSettingsState(std::sync::Mutex::new(
                 commands::settings::DownloadSettings::default(),
@@ -118,6 +120,7 @@ pub fn run() {
             commands::download::download_audio,
             commands::download::download_tiktok,
             commands::download::download_twitch,
+            commands::download::download_twitter,
             commands::library_ready::download_library_ready,
             commands::metadata_editor::read_audio_metadata,
             commands::metadata_editor::write_audio_metadata,

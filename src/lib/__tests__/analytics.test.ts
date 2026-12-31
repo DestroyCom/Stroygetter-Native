@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from "vitest";
-import { trackEvent, trackPageView, trackAppStarted } from "../analytics";
+import { sourceFromUrl, trackEvent, trackPageView, trackAppStarted } from "../analytics";
 import { getVersion } from "@tauri-apps/api/app";
 
 vi.mock("@tauri-apps/api/app", () => ({
@@ -114,4 +114,19 @@ describe("trackAppStarted", () => {
       locale: expect.any(String),
     }));
   });
+});
+
+it.each([
+  ["https://vm.tiktok.com/ZM1/", "tiktok"],
+  ["https://clips.twitch.tv/Slug", "twitch"],
+  ["https://youtu.be/dQw4w9WgXcQ", "youtube"],
+  ["https://nottiktok.com/a", "unknown"],
+  ["not a url", "unknown"],
+  ["https://x.com/a/status/1", "twitter"],
+  ["https://mobile.twitter.com/a/status/1", "twitter"],
+  ["https://netflix.com/a", "unknown"],
+  ["https://on.soundcloud.com/AbC", "soundcloud"],
+  ["https://notsoundcloud.com/a/b", "unknown"],
+])("sourceFromUrl(%s) is %s", (url, source) => {
+  expect(sourceFromUrl(url)).toBe(source);
 });

@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:env": "node scripts/test-env.mjs"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.14",
@@ -27,7 +28,7 @@
     "i18next": "^26.7.2",
     "i18next-browser-languagedetector": "^8.3.2",
     "lucide-react": "^1.96.0",
-    "radix-ui": "^1.10.0",
+    "radix-ui": "^1.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^17.1.13",
