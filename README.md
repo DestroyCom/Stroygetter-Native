@@ -119,6 +119,12 @@ npm install
 npm run tauri dev
 ```
 
+### Test a pull request
+
+```bash
+npm run test:env up 17   # see docs/test-env.md
+```
+
 ### Production build
 
 ```bash
