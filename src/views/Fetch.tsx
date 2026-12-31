@@ -4,7 +4,6 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { GetterInput } from "@/components/custom/GetterInput";
-import { PostItems } from "@/components/custom/PostItems";
 import { VideoLoading } from "@/components/custom/VideoLoading";
 import { VideoSelect } from "@/components/custom/VideoSelect";
 import { sourceFromUrl, trackEvent } from "@/lib/analytics";
@@ -14,14 +13,13 @@ import {
 	downloadTiktok,
 	downloadTwitch,
 	downloadTwitter,
-	downloadTwitterMedia,
 	downloadVideo,
 	fetchVideoInfo,
 	onDownloadProgress,
 } from "@/lib/commands";
 import { resolveLibraryReadyMetadata } from "@/lib/metadata";
 import { getErrorMessage, getErrorReason, getSourceError } from "@/lib/error-message";
-import type { DownloadFormat, MediaItem, VideoInfo } from "@/lib/types";
+import type { DownloadFormat, VideoInfo } from "@/lib/types";
 
 export function Fetch() {
 	const [searchParams] = useSearchParams();
@@ -88,21 +86,19 @@ export function Fetch() {
 		};
 	}, []);
 
-	const handleDownload = async (fmt: DownloadFormat, quality: string, item?: MediaItem) => {
+	const handleDownload = async (fmt: DownloadFormat, quality: string) => {
 		if (!info) return;
 		setDownloadError(null);
 		setIsDownloading(true);
 		setProgress(0);
 
 		const source = info.source;
-		const format: "video" | "audio" | "photo" | "library_ready" =
+		const format: "video" | "audio" | "library_ready" =
 			fmt === "mp3" || fmt === "wav" || fmt === "tiktok-audio" || fmt === "twitch-audio" || fmt === "twitter-audio"
 				? "audio"
 				: fmt === "library-ready"
 					? "library_ready"
-					: fmt === "twitter-photo"
-						? "photo"
-						: "video";
+					: "video";
 
 		trackEvent("download_started", { source, format });
 		const downloadStartTime = Date.now();
@@ -163,11 +159,9 @@ export function Fetch() {
 					info.author,
 					info.thumbnail,
 				);
-			} else if (item?.fileUrl) {
-				await downloadTwitterMedia(url, item.fileUrl, info.title, info.author, item.preview);
 			} else if (fmt === "twitter-video" || fmt === "twitter-audio") {
 				await downloadTwitter(
-					item?.videoUrl ?? url,
+					url,
 					fmt === "twitter-audio" ? "audio" : quality,
 					info.title,
 					info.author,
@@ -221,18 +215,7 @@ export function Fetch() {
 					<p className="text-center font-bold text-white">{fetchError}</p>
 				</div>
 			)}
-			{info && info.items.length > 0 && (
-				<PostItems
-					info={info}
-					onDownload={(item) =>
-						handleDownload(item.kind === "photo" ? "twitter-photo" : "twitter-video", "best", item)
-					}
-					isDownloading={isDownloading}
-					progress={progress}
-					downloadError={downloadError}
-				/>
-			)}
-			{info && info.items.length === 0 && (
+			{info && (
 				<VideoSelect
 					info={info}
 					onDownload={handleDownload}

@@ -9,8 +9,7 @@ import type { AudioMetadata, DownloadProgress, DownloadRecord, VideoInfo, WriteM
 
 function captureIfEnabled(err: unknown, tags: Record<string, string>): void {
   // Private or deleted post, blocked IP: explained to the user and counted in Umami, not a bug
-  // …unless X's photo endpoint failed too: then "no video" may just be a photo post we missed
-  if (getSourceError(err) && !String(err).includes("X photo lookup failed")) return;
+  if (getSourceError(err)) return;
   if (!loadDownloadSettings().errorReportingEnabled) return;
   if (!import.meta.env.VITE_GLITCHTIP_DSN) return;
   Sentry.captureException(err, { tags });
@@ -71,15 +70,6 @@ export const downloadTwitter = (
 ): Promise<string> =>
   invoke<string>("download_twitter", { url, formatId, title, author, thumbnail }).catch((e) => {
     captureIfEnabled(e, { command: "download_twitter" });
-    throw e;
-  });
-
-/** Photo or GIF of an X post. */
-export const downloadTwitterMedia = (
-  url: string, fileUrl: string, title: string, author: string, thumbnail?: string | null
-): Promise<string> =>
-  invoke<string>("download_twitter_media", { url, fileUrl, title, author, thumbnail }).catch((e) => {
-    captureIfEnabled(e, { command: "download_twitter_media" });
     throw e;
   });
 

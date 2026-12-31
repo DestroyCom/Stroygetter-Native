@@ -221,19 +221,14 @@
     "formatTwitterVideoSub": "MP4 · hasta calidad fuente",
     "formatTwitterAudio": "Audio MP3",
     "formatTwitterAudioSub": "MP3 · 192 kbps",
-    "errorTwitterNoVideo": "No se encontró ningún video ni foto en esta publicación. Puede que solo tenga texto, o que X oculte su contenido a quienes no iniciaron sesión.",
-    "errorTwitterUnsupportedUrl": "Este enlace de X no es una publicación. Pega el enlace de una publicación con video o fotos (x.com/…/status/…).",
+    "errorTwitterNoVideo": "No se encontró ningún video en esta publicación. Puede que solo tenga fotos o texto, o que X oculte su video a quienes no iniciaron sesión.",
+    "errorTwitterUnsupportedUrl": "Este enlace de X no es una publicación. Pega el enlace de una publicación con video (x.com/…/status/…).",
     "eduCardTwitch1Title": "¿Qué es un clip de Twitch?",
     "eduCardTwitch1Desc": "Los clips son destacados cortos (hasta 60s) que cualquiera puede crear desde un directo o un VOD. Están alojados en Twitch mientras el streamer los conserve.",
     "eduCardTwitch2Title": "El selector de calidad",
     "eduCardTwitch2Desc": "Los clips de Twitch ofrecen múltiples resoluciones. La calidad fuente coincide con la calidad original del stream, normalmente 1080p60. Elige la más alta que tu dispositivo pueda manejar.",
     "eduCardTwitch3Title": "Solo audio",
-    "eduCardTwitch3Desc": "El export MP3 elimina la pista de vídeo y exporta el audio del stream a 192 kbps — útil para podcasts, streams de música o escuchar mientras te mueves.",
-    "downloadItemPhoto": "Foto {{n}}",
-    "downloadItemVideo": "Video {{n}}",
-    "itemCount_one": "{{count}} elemento",
-    "itemCount_many": "{{count}} elementos",
-    "itemCount_other": "{{count}} elementos"
+    "eduCardTwitch3Desc": "El export MP3 elimina la pista de vídeo y exporta el audio del stream a 192 kbps — útil para podcasts, streams de música o escuchar mientras te mueves."
   },
   "footer": {
     "tagline": "Descargador de YouTube y TikTok gratuito y de código abierto. Sin registro, sin anuncios, sin instalaciones. Descarga videos MP4 o audio MP3 directamente.",

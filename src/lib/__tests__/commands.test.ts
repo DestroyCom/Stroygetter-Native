@@ -32,13 +32,4 @@ describe("error reporting", () => {
     await expect(fetchVideoInfo("https://clips.twitch.tv/S")).rejects.toBeTruthy();
     expect(captureException).not.toHaveBeenCalled();
   });
-
-  it("reports a photo post missed because X's photo endpoint failed", async () => {
-    const error = "ERROR: [twitter] 1: No video could be found in this tweet\nX photo lookup failed: HTTP 500";
-    invoke.mockRejectedValueOnce(error);
-    await expect(fetchVideoInfo("https://x.com/a/status/1")).rejects.toBeTruthy();
-    expect(captureException).toHaveBeenCalledWith(error, {
-      tags: { command: "fetch_video_info", source: "twitter" },
-    });
-  });
 });

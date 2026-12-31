@@ -16,21 +16,6 @@ pub struct FormatEntry {
     pub quality_label: Option<String>,
 }
 
-/// One photo or video of a post that holds several.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MediaItem {
-    /// 1-based position in the post
-    pub index: usize,
-    /// "photo" or "video"
-    pub kind: String,
-    pub preview: Option<String>,
-    /// Photos and GIFs: the file itself
-    pub file_url: Option<String>,
-    /// Videos: link to give to `download_twitter`
-    pub video_url: Option<String>,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VideoInfo {
     pub title: String,
@@ -42,8 +27,6 @@ pub struct VideoInfo {
     /// false = silent source (GIFs on X), the frontend hides the audio option
     #[serde(rename = "hasAudio")]
     pub has_audio: bool,
-    /// Posts with photos (X only). Empty = single video, described by `formats`.
-    pub items: Vec<MediaItem>,
 }
 
 const INFO_TTL: Duration = Duration::from_secs(10 * 60);
@@ -89,6 +72,7 @@ struct YtDlpInfo {
     thumbnail: Option<String>,
     duration: Option<f64>,
     formats: Option<Vec<YtDlpFormat>>,
+    playlist_index: Option<u32>,
 }
 
 fn detect_source(url: &str) -> &'static str {
@@ -201,33 +185,6 @@ pub async fn fetch_video_info(
         }
     }
 
-    let mut photo_error = None;
-    if source == "twitter" {
-        match twitter::fetch_photo_post(&url).await {
-            Ok(Some(post)) => {
-                log::info!("fetch_video_info: X post with {} item(s) url={url}", post.items.len());
-                let info = VideoInfo {
-                    title: post.title,
-                    author: post.author,
-                    thumbnail: post.items.first().and_then(|item| item.preview.clone()),
-                    duration: None,
-                    source: source.to_string(),
-                    formats: vec![],
-                    has_audio: false,
-                    items: post.items,
-                };
-                cache.insert(&url, &info, Instant::now());
-                return Ok(info);
-            }
-            Ok(None) => {}
-            // Videos don't depend on this lookup
-            Err(e) => {
-                log::warn!("fetch_video_info: X photo lookup failed — {e}");
-                photo_error = Some(e);
-            }
-        }
-    }
-
     let settings = dl_settings.0.lock().map_err(|e| e.to_string())?.clone();
     let mut args = build_common_args(&settings);
     if source == "twitter" {
@@ -245,13 +202,7 @@ pub async fn fetch_video_info(
         url.clone(),
     ]);
     let args_ref: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
-    let output = sidecar::run_sidecar(&app, "yt-dlp", &args_ref, None)
-        .await
-        // Kept in the error report: a photo post then fails as "no video"
-        .map_err(|e| match photo_error {
-            Some(photo_error) => format!("{e}\nX photo lookup failed: {photo_error}"),
-            None => e,
-        })?;
+    let output = sidecar::run_sidecar(&app, "yt-dlp", &args_ref, None).await?;
 
     let info: YtDlpInfo = serde_json::from_str(output.stdout.trim())
         .map_err(|e| {
@@ -285,18 +236,22 @@ pub async fn fetch_video_info(
     let has_audio =
         source != "twitter" || !info.formats.as_deref().is_some_and(twitter::is_gif);
 
+    let mut title = info.title.unwrap_or_else(|| "Unknown".to_string());
+    if source == "twitter" && (info.playlist_index.is_some() || url.contains("/video/")) {
+        title = twitter::strip_video_number(&title).to_string();
+    }
+
     let video = VideoInfo {
-        title: info.title.unwrap_or_else(|| "Unknown".to_string()),
+        title,
         author: info
             .channel
             .or(info.uploader)
             .unwrap_or_else(|| "Unknown".to_string()),
         thumbnail: info.thumbnail,
-        duration: info.duration,
+        duration: info.duration.map(f64::round),
         source: source.to_string(),
         formats,
         has_audio,
-        items: vec![],
     };
     if cacheable {
         cache.insert(&url, &video, Instant::now());
@@ -422,7 +377,6 @@ mod tests {
             source: "twitch".to_string(),
             formats: vec![],
             has_audio: true,
-            items: vec![],
         };
         let cache = InfoCache::default();
         let start = Instant::now();

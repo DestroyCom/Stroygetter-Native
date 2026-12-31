@@ -511,44 +511,6 @@ pub async fn download_twitter(
     Ok(out_str)
 }
 
-/// Saves a photo or a GIF of an X post. Videos go through `download_twitter`.
-#[tauri::command]
-pub async fn download_twitter_media(
-    app: AppHandle,
-    dl_settings: State<'_, DownloadSettingsState>,
-    url: String,
-    file_url: String,
-    title: String,
-    author: String,
-    thumbnail: Option<String>,
-) -> Result<String, String> {
-    let dir = {
-        let settings = dl_settings.0.lock().map_err(|e| e.to_string())?;
-        effective_dir(settings.download_dir.as_deref())
-    };
-    let url = twitter::canonical_url(&url).ok_or_else(|| "TWITTER_UNSUPPORTED_URL".to_string())?;
-
-    log::info!("download_twitter_media: start url={url}");
-    let (bytes, ext) = twitter::fetch_file(&file_url).await.inspect_err(|e| {
-        log::error!("download_twitter_media: failed — {e}");
-    })?;
-    let out = reserve_unique_path(&dir.join(format!("{}.{ext}", sanitize(&title))))?;
-    if let Err(e) = std::fs::write(&out, bytes) {
-        let _ = std::fs::remove_file(&out);
-        return Err(e.to_string());
-    }
-    let out_str = out.to_string_lossy().to_string();
-    log::info!("download_twitter_media: complete → {out_str}");
-
-    let fmt = if ext == "mp4" { "twitter-video" } else { "twitter-photo" };
-    let db = app.state::<DbConn>();
-    let conn = db.0.lock().map_err(|e| e.to_string())?;
-    db::insert(&conn, &record_from(&url, &title, &author, thumbnail.as_deref(), fmt, &out_str))
-        .map_err(|e| e.to_string())?;
-
-    Ok(out_str)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

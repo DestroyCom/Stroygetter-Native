@@ -13,7 +13,7 @@
 - **YouTube** — multi-quality video or audio only (MP3 192K)
 - **TikTok** — video with or without watermark, or audio
 - **Twitch** — clips
-- **X (Twitter)** — videos, photos and GIFs from public posts, or audio (MP3). Videos of protected and age-restricted posts need the browser cookies setting; their photos are not supported
+- **X (Twitter)** — videos and GIFs from public posts, or audio (MP3). Protected and age-restricted posts need the browser cookies setting
 - **Library Ready** — audio download with full metadata: title, artist, high-res artwork (iTunes), synced lyrics (LRClib), embedded ID3 tags
 - Local download history (SQLite)
 - In-app update notifications
