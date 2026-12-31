@@ -61,6 +61,14 @@ export const downloadTwitch = (
     throw e;
   });
 
+export const downloadInstagram = (
+  url: string, item: number, kind: "video" | "audio" | "photo", title: string, author: string, imageUrl?: string | null
+): Promise<string> =>
+  invoke<string>("download_instagram", { url, item, kind, imageUrl, title, author }).catch((e) => {
+    captureIfEnabled(e, { command: "download_instagram" });
+    throw e;
+  });
+
 export const downloadLibraryReady = (params: {
   url: string;
   title: string;

@@ -24,3 +24,14 @@ export function getErrorMessage(error: unknown, fallback: string, maxLength = 28
   if (normalized.length <= limit) return normalized;
   return `${normalized.slice(0, limit - 1)}…`;
 }
+
+const INSTAGRAM_ERRORS = new Map([
+  ["INSTAGRAM_UNSUPPORTED", "videoSelect.errorInstagramUnsupported"],
+  ["INSTAGRAM_RATE_LIMITED", "videoSelect.errorInstagramRateLimited"],
+  ["INSTAGRAM_LOGIN_REQUIRED", "videoSelect.errorInstagramLoginRequired"],
+]);
+
+/** Translation key for the codes returned by `commands/instagram.rs`, null for any other error. */
+export function getInstagramErrorKey(error: unknown): string | null {
+  return INSTAGRAM_ERRORS.get(error instanceof Error ? error.message : String(error)) ?? null;
+}

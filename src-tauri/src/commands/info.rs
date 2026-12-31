@@ -1,4 +1,5 @@
 use crate::commands::settings::{build_common_args, build_youtube_args, DownloadSettingsState};
+use crate::commands::instagram::{self, MediaItem};
 use crate::sidecar;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
@@ -20,6 +21,8 @@ pub struct VideoInfo {
     pub duration: Option<f64>,
     pub source: String,
     pub formats: Vec<FormatEntry>,
+    /// Photos and videos of the post (Instagram only)
+    pub items: Vec<MediaItem>,
 }
 
 #[derive(Deserialize)]
@@ -48,6 +51,8 @@ fn detect_source(url: &str) -> &'static str {
         "tiktok"
     } else if url.contains("twitch.tv") || url.contains("clips.twitch.tv") {
         "twitch"
+    } else if url.contains("instagram.com") {
+        "instagram"
     } else {
         "unknown"
     }
@@ -114,6 +119,9 @@ pub async fn fetch_video_info(
     url: String,
 ) -> Result<VideoInfo, String> {
     let settings = dl_settings.0.lock().map_err(|e| e.to_string())?.clone();
+    if detect_source(&url) == "instagram" {
+        return instagram::fetch_post(&app, &settings, &url).await;
+    }
     let mut args = build_common_args(&settings);
     if crate::pot::is_youtube_url(&url) {
         args.extend(build_youtube_args());
@@ -162,6 +170,7 @@ pub async fn fetch_video_info(
         duration: info.duration,
         source: source.to_string(),
         formats,
+        items: vec![],
     })
 }
 
@@ -182,6 +191,11 @@ mod tests {
     #[test]
     fn detect_source_twitch() {
         assert_eq!(detect_source("https://clips.twitch.tv/abc"), "twitch");
+    }
+
+    #[test]
+    fn detect_source_instagram() {
+        assert_eq!(detect_source("https://www.instagram.com/reel/abc/"), "instagram");
     }
 
     fn fmt(id: &str, h: Option<f64>, vcodec: &str, acodec: Option<&str>) -> YtDlpFormat {

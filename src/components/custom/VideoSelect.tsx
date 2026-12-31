@@ -37,10 +37,22 @@ export function VideoSelect({ info, onDownload, isDownloading, progress, downloa
     { id: "twitch-audio", label: t("videoSelect.formatTwitchAudio"), sub: t("videoSelect.formatTwitchAudioSub"), Icon: Music },
   ];
 
-  const TABS = info.source === "tiktok" ? TIKTOK_TABS : info.source === "twitch" ? TWITCH_TABS : YOUTUBE_TABS;
-  const defaultFmt: DownloadFormat = info.source === "tiktok" ? "tiktok-no-watermark" : info.source === "twitch" ? "twitch-video" : "library-ready";
+  const INSTAGRAM_TABS: TabDef[] = [
+    { id: "instagram-video", label: t("videoSelect.formatInstagramVideo"), sub: t("videoSelect.formatInstagramVideoSub"), Icon: Film },
+    ...(info.items[0]?.hasAudio
+      ? [{ id: "instagram-audio" as const, label: t("videoSelect.formatInstagramAudio"), sub: t("videoSelect.formatInstagramAudioSub"), Icon: Music }]
+      : []),
+  ];
 
-  const [fmt, setFmt] = useState<DownloadFormat>(defaultFmt);
+  const TABS = {
+    youtube: YOUTUBE_TABS,
+    tiktok: TIKTOK_TABS,
+    twitch: TWITCH_TABS,
+    instagram: INSTAGRAM_TABS,
+    unknown: YOUTUBE_TABS,
+  }[info.source];
+
+  const [fmt, setFmt] = useState<DownloadFormat>(TABS[0].id);
   const [selectedQuality, setSelectedQuality] = useState<string>(info.formats[0]?.itag ?? info.formats[0]?.formatId ?? "");
 
   const currentTab = TABS.find((t) => t.id === fmt) ?? TABS[0];

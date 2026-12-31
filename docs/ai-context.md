@@ -36,6 +36,7 @@ via un installeur natif Windows / macOS / Linux.
 
 - YouTube : vidéo (multi-qualité) + audio seul
 - TikTok : vidéo (avec et sans watermark) + audio
+- Instagram (added after MVP 1): reels, videos, photos, carousels, audio of a single video
 - **Twitch : clips uniquement** (VODs désactivés) — inclus contrairement à la spec initiale
 - Cache local SQLite (éviter de re-télécharger)
 - Plateformes : Windows, macOS (Apple Silicon), Linux
@@ -74,6 +75,7 @@ src-tauri/
     commands/
       info.rs      fetch_video_info (yt-dlp --dump-json)
       download.rs  download_video, download_audio, download_tiktok, download_twitch
+      instagram.rs  Instagram branch of fetch_video_info + download_instagram
       library_ready.rs  download_library_ready (pipeline yt-dlp → ffmpeg)
     lib.rs         builder Tauri, tous les commands enregistrés
     main.rs        point d'entrée
@@ -98,6 +100,9 @@ Frontend (React/Vite)
   └─ invoke("download_tiktok", { url, itag, title })
   └─ invoke("download_twitch", { url, title })
        └─ src-tauri/src/commands/download.rs
+
+  └─ invoke("download_instagram", { url, item, kind, imageUrl, title, author })   ← kind: "video" | "audio" | "photo"
+       └─ src-tauri/src/commands/instagram.rs
 
   └─ invoke("download_library_ready", { url, title })
        └─ src-tauri/src/commands/library_ready.rs
@@ -134,9 +139,10 @@ TikTok   : https://www.tiktok.com/@user/(video|photo)/ID
            https://vm.tiktok.com/XXXX/
            https://www.tiktok.com/t/XXXX/
 Twitch   : https://www.twitch.tv/videos/ID  (clips, pas VODs)
+Instagram: https://www.instagram.com/(p|reel|reels|tv)/ID, /<user>/reel/ID, /share/reel/ID
 ```
 
-Fonction `detectSource(url)` → retourne `"youtube" | "tiktok" | "twitch" | null`.
+Fonction `detectSource(url)` → retourne `"youtube" | "tiktok" | "twitch" | "instagram" | null`.
 
 ### 2. Métadonnées
 
@@ -172,6 +178,14 @@ Formats fixes (pas de sélection dynamique) :
 // itag 303 = audio MP3
 ```
 
+### 4 ter. Instagram
+
+- Everything goes through yt-dlp, photos included: `-J --ignore-no-formats-error` returns entries without formats but with `thumbnails`, the largest one being the photo.
+- A post is a list of `MediaItem` (`VideoInfo.items`). `index` is the position in the post, passed to yt-dlp as `-I`. A lone video uses `VideoSelect`, anything else `PostItems`.
+- Previews are `data:` URLs built in Rust: Instagram's CDN forbids showing its images from another origin. For the same reason the history keeps no thumbnail.
+- Without an account Instagram only shows public posts and limits how many. yt-dlp needs browser impersonation (`curl_cffi`), bundled in the official yt-dlp executables: do not replace the sidecar with a build that lacks it.
+- Errors are codes (`INSTAGRAM_UNSUPPORTED`, `INSTAGRAM_RATE_LIMITED`, `INSTAGRAM_LOGIN_REQUIRED`) translated by `getInstagramErrorKey`.
+
 ### 5. Sanitize filename
 
 Logique implémentée en Rust :
@@ -196,7 +210,8 @@ export interface VideoInfo {
   duration: number;
   thumbnail: string;
   formats: DownloadFormat[];
-  source: "youtube" | "tiktok" | "twitch";
+  source: "youtube" | "tiktok" | "twitch" | "instagram";
+  items: MediaItem[]; // Instagram only
 }
 
 export interface DownloadFormat {
